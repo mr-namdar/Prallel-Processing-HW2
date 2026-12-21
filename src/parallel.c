@@ -20,7 +20,7 @@ RunInfo par_basic_row(Grid *g, int K, int N) {
         }                                               /* implicit barrier: all cells written */
         double *t = old; old = nw; nw = t;              /* swap after the loop completed */
     }
-    RunInfo r = { old, K, actual };
+    RunInfo r = { old, K, actual, 0.0, 0 };
     return r;
 }
 
@@ -41,7 +41,7 @@ RunInfo par_col_static(Grid *g, int K, int N) {
         }
         double *t = old; old = nw; nw = t;
     }
-    RunInfo r = { old, K, actual };
+    RunInfo r = { old, K, actual, 0.0, 0 };
     return r;
 }
 
@@ -62,7 +62,7 @@ RunInfo par_row_runtime(Grid *g, int K, int N) {
         }
         double *t = old; old = nw; nw = t;
     }
-    RunInfo r = { old, K, actual };
+    RunInfo r = { old, K, actual, 0.0, 0 };
     return r;
 }
 
@@ -94,7 +94,7 @@ RunInfo par_tiled(Grid *g, int K, int N, int tile) {
         }
         double *t = old; old = nw; nw = t;
     }
-    RunInfo r = { old, K, actual };
+    RunInfo r = { old, K, actual, 0.0, 0 };
     return r;
 }
 
@@ -125,7 +125,7 @@ RunInfo par_persistent(Grid *g, int K, int N) {
             { double *t = old; old = nw; nw = t; }
         }
     }
-    RunInfo r = { old, K, actual };
+    RunInfo r = { old, K, actual, 0.0, 0 };
     return r;
 }
 
@@ -154,6 +154,6 @@ RunInfo par_persistent_nowait(Grid *g, int K, int N) {
             { double *t = old; old = nw; nw = t; }
         }
     }
-    RunInfo r = { old, K, actual };
+    RunInfo r = { old, K, actual, 0.0, 0 };
     return r;
 }

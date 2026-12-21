@@ -1,3 +1,27 @@
 system info : 
 
 Make info
+
+task1 :
+
+make task1
+make plots1
+make analyze1
+
+task2 :
+
+make task2
+make plots2
+make analyze2
+
+task3 :
+
+make task3
+make plots3
+make analyze3
+
+task4 :
+
+make task4
+make plots4
+make analyze4

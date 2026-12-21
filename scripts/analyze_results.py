@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""usage: analyze_results.py 1 | 2 | 3 | --best-tile
+"""usage: analyze_results.py 1 | 2 | 3 | 4 | --best-tile
 Raw CSV -> results/processed: median/min/max over the 3 runs, S(N)=T_serial/T_parallel(N) when a serial
 baseline exists for the same workload, E(N)=S/N, MLUPS=(R-2)(C-2)K_actual/(1e6 T). Task 2 also parses perf logs."""
 import csv, glob, os, re, statistics as st, sys
@@ -7,7 +7,7 @@ from collections import defaultdict
 
 RAW, PROC, PERF = "results/raw", "results/processed", "results/perf"
 os.makedirs(PROC, exist_ok=True)
-KEY = ("version", "rows", "cols", "K_requested", "N_requested", "schedule", "chunk", "tile")
+KEY = ("version", "rows", "cols", "K_requested", "N_requested", "schedule", "chunk", "tile", "tol")
 COLS = list(KEY) + ["K_actual", "N_actual", "repeat", "n_runs", "n_failed", "median_s", "min_s", "max_s",
                     "speedup", "efficiency", "mlups"]
 
@@ -20,7 +20,7 @@ def summarize(rows):
         k = tuple(r[c] for c in KEY)
         if r["status"] == "ok" and r["ok"] == "1": good[k].append(r)
         else: bad[k] += 1
-    base = {(k[1], k[2], k[3]): st.median(float(r["time_s"]) for r in g) for k, g in good.items() if k[0] == "serial"}
+    base = {(k[1], k[2], k[3], k[8]): st.median(float(r["time_s"]) for r in g) for k, g in good.items() if k[0] in ("serial", "conv_serial")}
     out = []
     for k in set(good) | set(bad):
         g = good.get(k, [])
@@ -30,7 +30,7 @@ def summarize(rows):
             d.update(K_actual=g[-1]["K_actual"], N_actual=g[-1]["N_actual"], repeat=g[-1]["repeat"],
                      median_s=med, min_s=min(t), max_s=max(t))
             d["mlups"] = (int(k[1]) - 2) * (int(k[2]) - 2) * int(g[-1]["K_actual"]) / 1e6 / med
-            b = base.get((k[1], k[2], k[3]))
+            b = base.get((k[1], k[2], k[3], k[8]))
             if b:
                 d["speedup"] = b / med
                 d["efficiency"] = d["speedup"] / int(g[-1]["N_actual"])
@@ -92,6 +92,45 @@ def ratios3():
                                 ratio_nowait_over_persistent=float(r["median_s"]) / float(p["median_s"])))
         write(f"{PROC}/task3b_ratio.csv", out, ["rows", "N", "persistent_s", "nowait_barrier_s", "ratio_nowait_over_persistent"])
 
+def task4_tables():
+    summ = {(r["version"], r["rows"], r["tol"], r["N_requested"]): r for r in read(f"{PROC}/summary_task4.csv") if r["median_s"]}
+    conv = defaultdict(list)
+    for r in read(f"{RAW}/task4_convergence.csv"): conv[(r["version"], r["G"], r["tol"], r["N_actual"])].append(r)
+    serial_k = {(g, t): v[-1] for (ver, g, t, n), v in conv.items() if ver == "conv_serial"}
+    rows = []
+    for (ver, g, t, n), v in sorted(conv.items(), key=lambda kv: (int(kv[0][1]), float(kv[0][2]), kv[0][0], int(kv[0][3]))):
+        ref = serial_k.get((g, t))
+        last = v[-1]
+        rows.append(dict(version=ver, G=g, tol=t, N_actual=n, K_actual=last["K_actual"], final_residual=last["final_residual"],
+                         converged=last["converged"], all_ok=int(all(x["ok"] == "1" for x in v)),
+                         same_steps_as_serial=int(bool(ref) and ref["K_actual"] == last["K_actual"]),
+                         same_residual_as_serial=int(bool(ref) and abs(float(ref["final_residual"]) - float(last["final_residual"])) <= 1e-12)))
+    write(f"{PROC}/summary_task4_convergence.csv", rows, ["version", "G", "tol", "N_actual", "K_actual", "final_residual", "converged", "all_ok", "same_steps_as_serial", "same_residual_as_serial"])
+    rows = []
+    for (ver, g, t, n), r in summ.items():
+        if ver != "conv_critical": continue
+        q = summ.get(("conv_reduction", g, t, n))
+        if not q: continue
+        rows.append(dict(G=g, tol=t, N=n, critical_s=r["median_s"], reduction_s=q["median_s"],
+                         ratio_critical_over_reduction=float(r["median_s"]) / float(q["median_s"]),
+                         critical_speedup=r["speedup"], reduction_speedup=q["speedup"]))
+    rows.sort(key=lambda d: (int(d["G"]), float(d["tol"]), int(d["N"])))
+    write(f"{PROC}/task4_critical_vs_reduction.csv", rows, ["G", "tol", "N", "critical_s", "reduction_s", "ratio_critical_over_reduction", "critical_speedup", "reduction_speedup"])
+    so = {}
+    p = f"{RAW}/task4_stencil_only.csv"
+    if os.path.exists(p):
+        write(f"{PROC}/summary_task4_stencil_only.csv", summarize(read(p)), COLS)
+        so = {(r["version"], r["rows"], r["K_requested"], r["N_requested"]): r for r in read(f"{PROC}/summary_task4_stencil_only.csv") if r["median_s"]}
+    rows = []
+    for (ver, g, t, n), r in sorted(summ.items(), key=lambda kv: (int(kv[0][1]), float(kv[0][2]), kv[0][0], int(kv[0][3]))):
+        k = serial_k.get((g, t))
+        if not k: continue
+        base = so.get(("serial", g, k["K_actual"], "1")) if ver == "conv_serial" else so.get(("persistent", g, k["K_actual"], n))
+        if base:
+            rows.append(dict(version=ver, G=g, tol=t, N=n, K_actual=k["K_actual"], convergence_s=r["median_s"],
+                             stencil_only_s=base["median_s"], residual_overhead=float(r["median_s"]) / float(base["median_s"])))
+    write(f"{PROC}/task4_residual_overhead.csv", rows, ["version", "G", "tol", "N", "K_actual", "convergence_s", "stencil_only_s", "residual_overhead"])
+
 def best_tile():
     do_files(["task2c"])
     rows = [r for r in read(f"{PROC}/summary_task2c.csv") if r["version"] == "tiled" and r["rows"] == "2048" and r["median_s"]]
@@ -104,5 +143,6 @@ if __name__ == "__main__":
         best_tile()
     elif a == "1": do_files(["task1"])
     elif a == "2": do_files(["task2a", "task2b", "task2c"]); perf_summary()
+    elif a == "4": do_files(["task4"]); task4_tables()
     elif a == "3": do_files(["task3a", "task3b"]); ratios3(); perf_summary()
-    else: sys.exit("usage: analyze_results.py 1|2|3|--best-tile")
+    else: sys.exit("usage: analyze_results.py 1|2|3|4|--best-tile")

@@ -8,12 +8,12 @@ SRC := $(filter-out src/main.c,$(SRC))
 OBJ := $(patsubst src/%.c,build/%.o,$(SRC))
 HDR := $(wildcard include/*.h)
 
-.PHONY: all test system-info task1 task2 task3 profile2 profile3 analyze1 analyze2 analyze3 plots1 plots2 plots3 clean help
+.PHONY: all test system-info task1 task2 task3 task4 profile2 profile3 analyze1 analyze2 analyze3 analyze4 plots1 plots2 plots3 plots4 clean help
 all: build/heat
 
 help:
 	@echo "make              build ./build/heat"
-	@echo "make test         correctness tests (Tasks 1-3)"
+	@echo "make test         correctness tests (Tasks 1-4)"
 	@echo "make task1        Task 1 experiments  -> results/raw/task1.csv + heatmaps"
 	@echo "make plots1       Task 1 analysis + plots -> plots/task1/"
 	@echo "make task2        Task 2 experiments  -> results/raw/task2{a,b,c}.csv"
@@ -22,6 +22,8 @@ help:
 	@echo "make task3        Task 3: repeated vs persistent region, nowait+barrier -> results/raw/task3{a,b}.csv"
 	@echo "make profile3     Task 3 perf stat (repeated and persistent at H, G=32) -> results/perf/"
 	@echo "make plots3       Task 3 analysis + plots -> plots/task3/"
+	@echo "make task4        Task 4: serial/critical/reduction convergence, residual history -> results/raw/task4*.csv"
+	@echo "make plots4       Task 4 analysis + plots -> plots/task4/"
 
 build:
 	mkdir -p build
@@ -50,6 +52,9 @@ task2: build/heat system-info
 task3: build/heat system-info
 	./scripts/run_sweep.sh task3
 
+task4: build/heat system-info
+	./scripts/run_sweep.sh task4
+
 profile2: build/heat
 	./scripts/run_sweep.sh profile2
 
@@ -67,6 +72,12 @@ analyze3:
 
 plots3: analyze3
 	python3 scripts/generate_plots.py 3
+
+analyze4:
+	python3 scripts/analyze_results.py 4
+
+plots4: analyze4
+	python3 scripts/generate_plots.py 4
 
 plots1: analyze1
 	python3 scripts/generate_plots.py 1

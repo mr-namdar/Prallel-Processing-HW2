@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/run_sweep.sh task1 | task2 | task3 | profile2 | profile3
+# usage: scripts/run_sweep.sh task1 | task2 | task3 | task4 | profile2 | profile3
 # Pinned to the P-core CPU set, OMP_DYNAMIC=FALSE. ./heat does warm-up + 3 measured runs per config.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,7 +17,7 @@ echo "P-core CPUs: $PCORES   H=$H"
 
 heat() { "${PIN[@]+"${PIN[@]}"}" "$HEAT" "$@"; }
 R()    { heat run "$@"; }
-fresh(){ for f in "$@"; do if [ -f "$f" ]; then mv "$f" "$f.bak.$(date +%Y%m%d-%H%M%S)"; fi; done; return 0; }
+fresh(){ local x; for x in "$@"; do if [ -f "$x" ]; then mv "$x" "$x.bak.$(date +%Y%m%d-%H%M%S)"; fi; done; return 0; }
 TLIST=$(for t in 1 2 4 8 "$H"; do if [ "$t" -le "$H" ]; then echo "$t"; fi; done | sort -nu | tr '\n' ' ')
 NLIST2=$(for t in 2 "$H"; do if [ "$t" -le "$H" ]; then echo "$t"; fi; done | sort -nu | tr '\n' ' ')
 [ -n "$NLIST2" ] || NLIST2=$H
@@ -45,6 +45,22 @@ task3() { fresh $RAW/task3a.csv $RAW/task3b.csv
   echo "== 3b nowait + explicit barrier at N=H=$H, K=500"; f=$RAW/task3b.csv
   for G in 32 1024; do R --version persistent_nowait --G $G --K 500 --threads $H --csv $f; done; }
 
+task4() { local f=$RAW/task4.csv cf=$RAW/task4_convergence.csv h=$RAW/task4_residual_history.csv so=$RAW/task4_stencil_only.csv
+  fresh $f $cf $h $so
+  echo "== convergence: G=64,256  tol=0.1,0.01  serial + critical + reduction at N=$NLIST2"
+  for G in 64 256; do for tol in 0.1 0.01; do
+    R --version conv_serial --G $G --tol $tol --threads 1 --csv $f --conv-csv $cf
+    for N in $NLIST2; do for v in conv_critical conv_reduction; do
+      R --version $v --G $G --tol $tol --threads $N --csv $f --conv-csv $cf; done; done; done; done
+  echo "== residual history (G=64, tol=0.01), separate diagnostic runs"
+  heat residuals --version conv_serial --G 64 --tol 0.01 --threads 1 --out $h
+  for v in conv_critical conv_reduction; do heat residuals --version $v --G 64 --tol 0.01 --threads $H --out $h; done
+  echo "== stencil-only runs with the same K_actual (cost of the residual)"
+  for G in 64 256; do for tol in 0.1 0.01; do
+    K=$(awk -F, -v g=$G -v t=$tol '$1=="conv_serial" && $2==g && $3+0==t+0 {k=$6} END{print k}' $cf)
+    R --version serial --G $G --K $K --threads 1 --csv $so
+    for N in $NLIST2; do R --version persistent --G $G --K $K --threads $N --csv $so; done; done; done; }
+
 # perf stat: ONE implementation per process; hardware counters if available, else software events
 perf_probe() {
   if perf stat -e cycles,instructions -- true >/dev/null 2>"$PERF/perf_probe.err"; then
@@ -71,7 +87,7 @@ profile3() { perf_probe                                      # 3a: both versions
   perf_run t3a_persistent_G32_N$H $H --version persistent --G 32 --K 500; }
 
 case "${1:-}" in
-  task1|task2|task3|profile2|profile3) "$1" ;;
-  *) echo "usage: $0 task1|task2|task3|profile2|profile3"; exit 1 ;;
+  task1|task2|task3|task4|profile2|profile3) "$1" ;;
+  *) echo "usage: $0 task1|task2|task3|task4|profile2|profile3"; exit 1 ;;
 esac
 echo "done."

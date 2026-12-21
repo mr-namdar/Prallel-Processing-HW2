@@ -15,6 +15,8 @@ typedef struct {
     const double *final;
     int K_actual;
     int N_actual;      /* team size observed inside the parallel region */
+    double residual;
+    int converged;
 } RunInfo;
 
 /* The work function required by the handout - used in every version. */

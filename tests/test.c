@@ -1,4 +1,4 @@
-/* Correctness tests (Tasks 1-2) (handout "Small tests before benchmarking"). Run: make test */
+/* Correctness tests (Tasks 1-4) (handout "Small tests before benchmarking"). Run: make test */
 #include "benchmark.h"
 #include "grid.h"
 #include "serial.h"
@@ -44,6 +44,7 @@ static void test_versions_vs_serial(void) {
         {V_ROW_RUNTIME, "guided", 1, 0},
         {V_TILED, "static", 0, 2}, {V_TILED, "static", 0, 3}, {V_TILED, "static", 0, 16},
         {V_TILED, "static", 0, 32}, {V_TILED, "static", 0, 64},
+        {V_PERSISTENT, "static", 0, 0}, {V_PERSISTENT_NOWAIT, "static", 0, 0},
     };
     const size_t dims[][2] = {{3, 3}, {5, 7}, {35, 37}, {64, 64}};
     const int Ks[] = {1, 2, 7}, Ns[] = {1, 2, 4};
@@ -58,7 +59,7 @@ static void test_versions_vs_serial(void) {
         snprintf(c.sched, sizeof c.sched, "%s", vs[vi].sched);
         c.chunk = vs[vi].chunk; c.tile = vs[vi].tile;
         bench_setup(&c);
-        RunInfo r = bench_dispatch(&c, &g);
+        RunInfo r = bench_dispatch(&c, &g, NULL);
         double err = 0;
         CHECK(validate_grid(r.final, rr.final, R, C, &err), "%s %s,%d tile=%d %zux%zu K=%d N=%d err=%g",
               version_name(c.v), c.sched, c.chunk, c.tile, R, C, Ks[k], Ns[n], err);
@@ -67,9 +68,46 @@ static void test_versions_vs_serial(void) {
     }
 }
 
+static void test_convergence(void) {
+    const Version cv[] = {V_CONV_CRITICAL, V_CONV_REDUCTION};
+    const size_t dims[][2] = {{3, 3}, {5, 7}, {35, 37}, {64, 64}};
+    const double tols[] = {0.1, 0.01, 0.0};
+    const int Ns[] = {1, 2, 4};
+    for (int v = 0; v < 2; v++) for (int d = 0; d < 4; d++)
+    for (int t = 0; t < 3; t++) for (int n = 0; n < 3; n++) {
+        const size_t R = dims[d][0], C = dims[d][1];
+        Config c; config_defaults(&c);
+        c.v = cv[v]; c.R = R; c.C = C; c.N = Ns[n]; c.tol = tols[t];
+        c.maxK = (tols[t] == 0.0) ? 50 : 2000;
+        Grid rg, g;
+        grid_create(&rg, R, C); grid_create(&g, R, C);
+        double *rh = calloc((size_t)c.maxK, sizeof(double));
+        double *ph = calloc((size_t)c.maxK, sizeof(double));
+        RunInfo rr = serial_converge(&rg, c.tol, c.maxK, rh);
+        RunInfo r = bench_dispatch(&c, &g, ph);
+        double err = 0;
+        CHECK(validate_grid(r.final, rr.final, R, C, &err), "%s grid %zux%zu tol=%g N=%d err=%g",
+              version_name(c.v), R, C, c.tol, c.N, err);
+        CHECK(r.K_actual == rr.K_actual, "%s stopping step %d vs %d (%zux%zu tol=%g N=%d)",
+              version_name(c.v), r.K_actual, rr.K_actual, R, C, c.tol, c.N);
+        CHECK(r.converged == rr.converged, "%s converged flag", version_name(c.v));
+        CHECK(fabs(r.residual - rr.residual) <= 1e-12, "%s final residual %g vs %g", version_name(c.v), r.residual, rr.residual);
+        CHECK(r.N_actual == Ns[n], "%s team size %d != %d", version_name(c.v), r.N_actual, Ns[n]);
+        int same = (r.K_actual == rr.K_actual);
+        for (int k = 0; same && k < rr.K_actual; k++) if (fabs(ph[k] - rh[k]) > 1e-12) same = 0;
+        CHECK(same, "%s residual history differs", version_name(c.v));
+        if (tols[t] == 0.0 && R > 3) CHECK(!r.converged && r.K_actual == 50, "cap of %d steps not honoured", c.maxK);
+        if (tols[t] == 0.0 && R == 3) CHECK(r.converged && r.K_actual == 2 && r.residual == 0.0, "3x3 must converge exactly at step 2");
+        if (rr.converged) CHECK(rr.residual <= c.tol, "serial converged but residual above tol");
+        free(rh); free(ph);
+        grid_free(&rg); grid_free(&g);
+    }
+}
+
 int main(void) {
     test_known_values();
     test_versions_vs_serial();
+    test_convergence();
     printf("%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

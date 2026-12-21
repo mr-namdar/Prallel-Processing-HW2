@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""usage: generate_plots.py 1 | 2 | 3   (regenerable from results/processed + raw heatmaps)"""
+"""usage: generate_plots.py 1 | 2 | 3 | 4   (regenerable from results/processed + raw heatmaps)"""
 import csv, os, sys
 import matplotlib
 matplotlib.use("Agg")
@@ -20,7 +20,8 @@ def bars(groups, series_names, getter, title, ylabel, path, err=True):
         for gi, g in enumerate(groups):
             r = getter(g, s)
             if not r or fl(r["median_s"]) is None: continue
-            med = fl(r["median_s"]) if ylabel.startswith("time") else fl(r["mlups"])
+            med = fl(r["median_s"]) if ylabel.startswith("time") else fl(r["mlups"] if ylabel == "MLUPS" else r["speedup"])
+            if med is None: continue
             xs.append(gi + si * w - 0.4 + w / 2); ys.append(med)
             if ylabel.startswith("time"): lo.append(med - fl(r["min_s"])); hi.append(fl(r["max_s"]) - med)
         if xs: ax.bar(xs, ys, w, label=s, yerr=([lo, hi] if err and lo else None), capsize=3)
@@ -96,6 +97,56 @@ def plots2():
         ax.set_ylabel(yl); ax.set_title("Task 2 perf stat: " + key); ax.grid(axis="y", alpha=.3)
         save(fig, f"{OUT}/perf_{key}.png")
 
+def plots4():
+    OUT = "plots/task4"
+    t = read(f"{PROC}/summary_task4.csv")
+    if t:
+        H = max(int(r["N_requested"]) for r in t)
+        Ns = sorted({int(r["N_requested"]) for r in t if r["version"] != "conv_serial"})
+        groups = sorted({(int(r["rows"]), float(r["tol"])) for r in t})
+        labels = [f"G={g}, tol={tl:g}" for g, tl in groups]
+        names = ["serial"] + [f"{v} N={n}" for n in Ns for v in ("critical", "reduction")]
+        def get(grp, s):
+            g, tl = grp.split(", ")
+            g = g.split("=")[1]; tl = float(tl.split("=")[1])
+            if s == "serial": ver, n = "conv_serial", 1
+            else:
+                a, b = s.split(" N="); ver, n = "conv_" + a, int(b)
+            return next((r for r in t if r["version"] == ver and r["rows"] == g and float(r["tol"]) == tl and int(r["N_requested"]) == n), None)
+        bars(labels, names, get, "Task 4: convergence run time", "time per simulation (s)", f"{OUT}/time.png")
+        bars(labels, names[1:], get, "Task 4: convergence speedup vs serial", "speedup", f"{OUT}/speedup.png", err=False)
+    h = read(f"{RAW}/task4_residual_history.csv")
+    if h:
+        fig, ax = plt.subplots(figsize=(6.5, 4))
+        series = {}
+        for r in h: series.setdefault(f"{r['version']} (N={r['N_actual']})", []).append((int(r["k"]), float(r["residual"])))
+        for name, pts in series.items():
+            pts = [(k, v) for k, v in pts if v > 0]
+            ax.semilogy(*zip(*pts), label=name, lw=1.2)
+        ax.axhline(0.01, color="k", ls="--", lw=.8, label="tol = 0.01")
+        ax.set_xlabel("timestep"); ax.set_ylabel("residual (max |T(t+1) - T(t)|)")
+        ax.set_title("Task 4: residual vs timestep (G=64, tol=0.01)"); ax.grid(alpha=.3, which="both"); ax.legend(fontsize=8)
+        save(fig, f"{OUT}/residual_history.png")
+    o = read(f"{PROC}/task4_residual_overhead.csv")
+    if o:
+        labels = [f"{r['version'].replace('conv_', '')}\nG={r['G']} tol={r['tol']} N={r['N']}" for r in o]
+        fig, ax = plt.subplots(figsize=(1.0 * len(o) + 2, 4.2))
+        ax.bar(range(len(o)), [float(r["residual_overhead"]) for r in o])
+        ax.axhline(1.0, color="k", ls="--", lw=.8)
+        ax.set_xticks(range(len(o))); ax.set_xticklabels(labels, rotation=60, ha="right", fontsize=6)
+        ax.set_ylabel("T_convergence / T_stencil_only (same K)"); ax.set_title("Task 4: cost of residual + stopping test")
+        ax.grid(axis="y", alpha=.3)
+        save(fig, f"{OUT}/residual_overhead.png")
+    cr = read(f"{PROC}/task4_critical_vs_reduction.csv")
+    if cr:
+        fig, ax = plt.subplots(figsize=(6, 4))
+        labels = [f"G={r['G']}\ntol={r['tol']}\nN={r['N']}" for r in cr]
+        ax.bar(range(len(cr)), [float(r["ratio_critical_over_reduction"]) for r in cr])
+        ax.axhline(1.0, color="k", ls="--", lw=.8)
+        ax.set_xticks(range(len(cr))); ax.set_xticklabels(labels, fontsize=7)
+        ax.set_ylabel("T_critical / T_reduction"); ax.set_title("Task 4: critical vs reduction"); ax.grid(axis="y", alpha=.3)
+        save(fig, f"{OUT}/critical_vs_reduction.png")
+
 def plots3():
     OUT = "plots/task3"
     a = read(f"{PROC}/summary_task3a.csv")
@@ -143,4 +194,4 @@ def plots3():
         save(fig, f"{OUT}/perf_{key}.png")
 
 if __name__ == "__main__":
-    {"1": plots1, "2": plots2, "3": plots3}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit("usage: generate_plots.py 1|2|3"))()
+    {"1": plots1, "2": plots2, "3": plots3, "4": plots4}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit("usage: generate_plots.py 1|2|3|4"))()
