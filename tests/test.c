@@ -1,4 +1,4 @@
-/* Task 1 correctness tests (handout "Small tests before benchmarking"). Run: make test */
+/* Correctness tests (Tasks 1-2) (handout "Small tests before benchmarking"). Run: make test */
 #include "benchmark.h"
 #include "grid.h"
 #include "serial.h"
@@ -36,19 +36,32 @@ static void test_known_values(void) {
     grid_free(&g);
 }
 
-static void test_basic_vs_serial(void) {
+static void test_versions_vs_serial(void) {
+    struct V { Version v; const char *sched; int chunk, tile; } vs[] = {
+        {V_BASIC_ROW, "static", 0, 0}, {V_COL_STATIC, "static", 0, 0},
+        {V_ROW_RUNTIME, "static", 0, 0}, {V_ROW_RUNTIME, "static", 1, 0},
+        {V_ROW_RUNTIME, "dynamic", 1, 0}, {V_ROW_RUNTIME, "dynamic", 16, 0},
+        {V_ROW_RUNTIME, "guided", 1, 0},
+        {V_TILED, "static", 0, 2}, {V_TILED, "static", 0, 3}, {V_TILED, "static", 0, 16},
+        {V_TILED, "static", 0, 32}, {V_TILED, "static", 0, 64},
+    };
     const size_t dims[][2] = {{3, 3}, {5, 7}, {35, 37}, {64, 64}};
     const int Ks[] = {1, 2, 7}, Ns[] = {1, 2, 4};
+    for (size_t vi = 0; vi < sizeof vs / sizeof vs[0]; vi++)
     for (int d = 0; d < 4; d++) for (int k = 0; k < 3; k++) for (int n = 0; n < 3; n++) {
         const size_t R = dims[d][0], C = dims[d][1];
         Grid rg, g;
         grid_create(&rg, R, C); grid_create(&g, R, C);
         RunInfo rr = serial_run(&rg, Ks[k]);
         Config c; config_defaults(&c);
-        c.v = V_BASIC_ROW; c.R = R; c.C = C; c.K = Ks[k]; c.N = Ns[n];
+        c.v = vs[vi].v; c.R = R; c.C = C; c.K = Ks[k]; c.N = Ns[n];
+        snprintf(c.sched, sizeof c.sched, "%s", vs[vi].sched);
+        c.chunk = vs[vi].chunk; c.tile = vs[vi].tile;
+        bench_setup(&c);
         RunInfo r = bench_dispatch(&c, &g);
         double err = 0;
-        CHECK(validate_grid(r.final, rr.final, R, C, &err), "basic_row %zux%zu K=%d N=%d err=%g", R, C, Ks[k], Ns[n], err);
+        CHECK(validate_grid(r.final, rr.final, R, C, &err), "%s %s,%d tile=%d %zux%zu K=%d N=%d err=%g",
+              version_name(c.v), c.sched, c.chunk, c.tile, R, C, Ks[k], Ns[n], err);
         CHECK(r.K_actual == Ks[k] && r.N_actual == Ns[n], "K_actual/N_actual");
         grid_free(&rg); grid_free(&g);
     }
@@ -56,7 +69,7 @@ static void test_basic_vs_serial(void) {
 
 int main(void) {
     test_known_values();
-    test_basic_vs_serial();
+    test_versions_vs_serial();
     printf("%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

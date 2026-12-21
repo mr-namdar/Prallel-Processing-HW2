@@ -1,0 +1,5 @@
+version,rows,cols,K_requested,N_requested,schedule,chunk,tile,K_actual,N_actual,repeat,n_runs,n_failed,median_s,min_s,max_s,speedup,efficiency,mlups
+basic_row,1024,1024,100,2,static,NA,NA,100,2,1,3,0,0.049819652,0.049208642,0.05102437,,,2096.5301002102547
+col_static,1024,1024,100,2,static,NA,NA,100,2,1,3,0,0.409327071,0.405700962,0.443546511,,,255.17100480266063
+basic_row,1024,1024,100,4,static,NA,NA,100,4,1,3,0,0.035663254,0.035636258,0.035918038,,,2928.74004150042
+col_static,1024,1024,100,4,static,NA,NA,100,4,1,3,0,0.374437713,0.372634349,0.378178955,,,278.9473292184113

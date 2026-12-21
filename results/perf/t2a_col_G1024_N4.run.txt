@@ -1,0 +1,1 @@
+profile version=col_static G=1024 K_actual=100 N_requested=4 N_actual=4 repeat=5 warmup=1 lattice_updates=626690400 time_per_sim=4.519341456e-01 checksum=6.272031110175e+05

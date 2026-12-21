@@ -1,0 +1,14 @@
+
+ Performance counter stats for 'true':
+
+         9,367,757      cpu_atom/cycles/                                                      
+     <not counted>      cpu_core/cycles/                                                        (0.00%)
+         9,643,118      cpu_atom/instructions/                                                
+     <not counted>      cpu_core/instructions/                                                  (0.00%)
+
+       0.003322663 seconds time elapsed
+
+       0.002261000 seconds user
+       0.001130000 seconds sys
+
+

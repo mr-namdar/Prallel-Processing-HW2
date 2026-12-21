@@ -1,0 +1,13 @@
+version,rows,cols,K_requested,K_actual,N_requested,N_actual,schedule,chunk,tile,mode,tol,repeat,run,time_s,checksum,max_error,ok,status
+basic_row,1024,1024,100,100,2,2,static,NA,NA,fixed,NA,1,1,4.920864200e-02,6.272031110175e+05,0.000e+00,1,ok
+basic_row,1024,1024,100,100,2,2,static,NA,NA,fixed,NA,1,2,5.102437000e-02,6.272031110175e+05,0.000e+00,1,ok
+basic_row,1024,1024,100,100,2,2,static,NA,NA,fixed,NA,1,3,4.981965200e-02,6.272031110175e+05,0.000e+00,1,ok
+col_static,1024,1024,100,100,2,2,static,NA,NA,fixed,NA,1,1,4.435465110e-01,6.272031110175e+05,0.000e+00,1,ok
+col_static,1024,1024,100,100,2,2,static,NA,NA,fixed,NA,1,2,4.057009620e-01,6.272031110175e+05,0.000e+00,1,ok
+col_static,1024,1024,100,100,2,2,static,NA,NA,fixed,NA,1,3,4.093270710e-01,6.272031110175e+05,0.000e+00,1,ok
+basic_row,1024,1024,100,100,4,4,static,NA,NA,fixed,NA,1,1,3.591803800e-02,6.272031110175e+05,0.000e+00,1,ok
+basic_row,1024,1024,100,100,4,4,static,NA,NA,fixed,NA,1,2,3.563625800e-02,6.272031110175e+05,0.000e+00,1,ok
+basic_row,1024,1024,100,100,4,4,static,NA,NA,fixed,NA,1,3,3.566325400e-02,6.272031110175e+05,0.000e+00,1,ok
+col_static,1024,1024,100,100,4,4,static,NA,NA,fixed,NA,1,1,3.726343490e-01,6.272031110175e+05,0.000e+00,1,ok
+col_static,1024,1024,100,100,4,4,static,NA,NA,fixed,NA,1,2,3.781789550e-01,6.272031110175e+05,0.000e+00,1,ok
+col_static,1024,1024,100,100,4,4,static,NA,NA,fixed,NA,1,3,3.744377130e-01,6.272031110175e+05,0.000e+00,1,ok

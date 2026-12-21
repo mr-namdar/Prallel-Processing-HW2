@@ -1,0 +1,2 @@
+perf version 7.3.5
+perf_event_paranoid: 4

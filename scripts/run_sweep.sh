@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
-# Task 1: heatmaps (G=256, K=1/20/100) + serial and basic OpenMP at G=1024, K=100, all thread counts P.
+# usage: scripts/run_sweep.sh task1 | task2 | profile2
 # Pinned to the P-core CPU set, OMP_DYNAMIC=FALSE. ./heat does warm-up + 3 measured runs per config.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-HEAT=${HEAT:-build/heat}; RAW=results/raw
-mkdir -p "$RAW"
+HEAT=${HEAT:-build/heat}; RAW=results/raw; PERF=results/perf; PROC=results/processed
+mkdir -p "$RAW" "$PERF" "$PROC"
 [ -x "$HEAT" ] || { echo "build first: make"; exit 1; }
 
 if [ -n "${PCORE_CPUS:-}" ]; then PCORES=$PCORE_CPUS
@@ -16,12 +16,50 @@ export OMP_DYNAMIC=FALSE OMP_PROC_BIND=close OMP_PLACES=cores
 echo "P-core CPUs: $PCORES   H=$H"
 
 heat() { "${PIN[@]+"${PIN[@]}"}" "$HEAT" "$@"; }
+R()    { heat run "$@"; }
+fresh(){ for f in "$@"; do if [ -f "$f" ]; then mv "$f" "$f.bak.$(date +%Y%m%d-%H%M%S)"; fi; done; return 0; }
 TLIST=$(for t in 1 2 4 8 "$H"; do if [ "$t" -le "$H" ]; then echo "$t"; fi; done | sort -nu | tr '\n' ' ')
-echo "thread counts P: $TLIST"
+NLIST2=$(for t in 2 "$H"; do if [ "$t" -le "$H" ]; then echo "$t"; fi; done | sort -nu | tr '\n' ' ')
+[ -n "$NLIST2" ] || NLIST2=$H
 
-f=$RAW/task1.csv
-if [ -f "$f" ]; then mv "$f" "$f.bak.$(date +%Y%m%d-%H%M%S)"; fi
-for K in 1 20 100; do heat heatmap --G 256 --K $K --out $RAW/heatmap_G256_K$K.csv; done
-heat run --version serial --G 1024 --K 100 --threads 1 --csv $f
-for N in $TLIST; do heat run --version basic_row --G 1024 --K 100 --threads $N --csv $f; done
-echo "done -> $f"
+task1() { local f=$RAW/task1.csv; fresh $f
+  for K in 1 20 100; do heat heatmap --G 256 --K $K --out $RAW/heatmap_G256_K$K.csv; done
+  R --version serial --G 1024 --K 100 --threads 1 --csv $f
+  for N in $TLIST; do R --version basic_row --G 1024 --K 100 --threads $N --csv $f; done; }
+
+task2() { fresh $RAW/task2a.csv $RAW/task2b.csv $RAW/task2c.csv
+  echo "== 2a loop order (G=1024, K=100, N=$NLIST2)"; local f=$RAW/task2a.csv
+  for N in $NLIST2; do for v in basic_row col_static; do R --version $v --G 1024 --K 100 --threads $N --csv $f; done; done
+  echo "== 2b scheduling (row version, N=H=$H)"; f=$RAW/task2b.csv
+  for s in "static 0" "static 1" "dynamic 1" "dynamic 16" "guided 1"; do set -- $s
+    R --version row_runtime --G 1024 --K 100 --threads $H --schedule $1 --chunk $2 --csv $f; done
+  echo "== 2c tiling (N=H, K=100)"; f=$RAW/task2c.csv
+  for G in 1024 2048; do R --version basic_row --G $G --K 100 --threads $H --csv $f
+    for T in 16 32 64; do R --version tiled --G $G --K 100 --threads $H --tile $T --csv $f; done; done; }
+
+# perf stat: ONE implementation per process; hardware counters if available, else software events
+perf_probe() {
+  if perf stat -e cycles,instructions -- true >/dev/null 2>"$PERF/perf_probe.err"; then
+    EVENTS=task-clock,context-switches,cycles,instructions,cache-misses,L1-dcache-load-misses
+    rm -f "$PERF/LIMITATION.txt"
+  else EVENTS=task-clock,context-switches,page-faults
+    { echo "Hardware counters unavailable; using software events. perf error:"; cat "$PERF/perf_probe.err"; } > "$PERF/LIMITATION.txt"
+    echo "WARNING: hardware counters unavailable (see $PERF/LIMITATION.txt)"; fi; }
+perf_run() { local name=$1 n=$2; shift 2; local b=$PERF/$name
+  OMP_NUM_THREADS=$n "${PIN[@]+"${PIN[@]}"}" perf stat -e "$EVENTS" -o "$b.perf.txt" -- "$HEAT" profile "$@" --threads $n > "$b.run.txt" 2> "$b.err.txt" \
+    || echo "perf run failed: $name (see $b.err.txt)"; }
+
+profile2() { perf_probe
+  python3 scripts/analyze_results.py 2 >/dev/null 2>&1 || true
+  perf_run t2a_row_G1024_N$H $H --version basic_row  --G 1024 --K 100     # 2a: both at H
+  perf_run t2a_col_G1024_N$H $H --version col_static --G 1024 --K 100
+  BT=$(python3 scripts/analyze_results.py --best-tile 2>/dev/null) || { echo "run 'make task2' first (best tile unknown)"; exit 1; }
+  echo "best tile at G=2048: $BT"
+  perf_run t2c_tile${BT}_G2048_N$H $H --version tiled --tile "$BT" --G 2048 --K 100   # 2c
+  perf_run t2c_untiled_G2048_N$H $H --version basic_row --G 2048 --K 100; }
+
+case "${1:-}" in
+  task1|task2|profile2) "$1" ;;
+  *) echo "usage: $0 task1|task2|profile2"; exit 1 ;;
+esac
+echo "done."

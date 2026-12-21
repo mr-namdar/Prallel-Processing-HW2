@@ -1,0 +1,1 @@
+profile version=tiled G=2048 K_actual=100 N_requested=4 N_actual=4 repeat=8 warmup=1 lattice_updates=3767504400 time_per_sim=2.553826334e-01 checksum=1.258296578199e+06

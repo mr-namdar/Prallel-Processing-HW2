@@ -1,39 +1,87 @@
 #!/usr/bin/env python3
-"""results/raw/task1.csv -> results/processed/summary_task1.csv
-median/min/max over the 3 runs, S(N)=T_serial/T_parallel(N), E(N)=S/N, MLUPS."""
-import csv, os, statistics as st
+"""usage: analyze_results.py 1 | 2 | --best-tile
+Raw CSV -> results/processed: median/min/max over the 3 runs, S(N)=T_serial/T_parallel(N) when a serial
+baseline exists for the same workload, E(N)=S/N, MLUPS=(R-2)(C-2)K_actual/(1e6 T). Task 2 also parses perf logs."""
+import csv, glob, os, re, statistics as st, sys
 from collections import defaultdict
 
-RAW, PROC = "results/raw", "results/processed"
+RAW, PROC, PERF = "results/raw", "results/processed", "results/perf"
 os.makedirs(PROC, exist_ok=True)
-rows = list(csv.DictReader(open(f"{RAW}/task1.csv")))
+KEY = ("version", "rows", "cols", "K_requested", "N_requested", "schedule", "chunk", "tile")
+COLS = list(KEY) + ["K_actual", "N_actual", "repeat", "n_runs", "n_failed", "median_s", "min_s", "max_s",
+                    "speedup", "efficiency", "mlups"]
 
-good, bad = defaultdict(list), defaultdict(int)
-for r in rows:
-    k = (r["version"], r["rows"], r["cols"], r["K_requested"], r["N_requested"])
-    if r["status"] == "ok" and r["ok"] == "1": good[k].append(r)
-    else: bad[k] += 1
+def read(p):
+    with open(p) as f: return list(csv.DictReader(f))
 
-base = {(k[1], k[2], k[3]): st.median(float(r["time_s"]) for r in g) for k, g in good.items() if k[0] == "serial"}
-cols = ["version", "rows", "cols", "K_requested", "K_actual", "N_requested", "N_actual", "repeat",
-        "n_runs", "n_failed", "median_s", "min_s", "max_s", "speedup", "efficiency", "mlups"]
-out = []
-for k in set(good) | set(bad):
-    g = good.get(k, [])
-    d = dict(zip(["version", "rows", "cols", "K_requested", "N_requested"], k))
-    d["n_runs"], d["n_failed"] = len(g), bad.get(k, 0)
-    if g:
-        t = [float(r["time_s"]) for r in g]; med = st.median(t)
-        d.update(K_actual=g[-1]["K_actual"], N_actual=g[-1]["N_actual"], repeat=g[-1]["repeat"],
-                 median_s=med, min_s=min(t), max_s=max(t))
-        d["mlups"] = (int(k[1]) - 2) * (int(k[2]) - 2) * int(g[-1]["K_actual"]) / 1e6 / med
-        b = base.get((k[1], k[2], k[3]))
-        if b:
-            d["speedup"] = b / med
-            d["efficiency"] = d["speedup"] / int(g[-1]["N_actual"])
-    out.append(d)
-out.sort(key=lambda d: (d["version"] != "serial", int(d["N_requested"])))
-with open(f"{PROC}/summary_task1.csv", "w", newline="") as f:
-    w = csv.writer(f); w.writerow(cols)
-    for d in out: w.writerow([d.get(c, "") for c in cols])
-print(f"wrote {PROC}/summary_task1.csv")
+def summarize(rows):
+    good, bad = defaultdict(list), defaultdict(int)
+    for r in rows:
+        k = tuple(r[c] for c in KEY)
+        if r["status"] == "ok" and r["ok"] == "1": good[k].append(r)
+        else: bad[k] += 1
+    base = {(k[1], k[2], k[3]): st.median(float(r["time_s"]) for r in g) for k, g in good.items() if k[0] == "serial"}
+    out = []
+    for k in set(good) | set(bad):
+        g = good.get(k, [])
+        d = dict(zip(KEY, k)); d["n_runs"], d["n_failed"] = len(g), bad.get(k, 0)
+        if g:
+            t = [float(r["time_s"]) for r in g]; med = st.median(t)
+            d.update(K_actual=g[-1]["K_actual"], N_actual=g[-1]["N_actual"], repeat=g[-1]["repeat"],
+                     median_s=med, min_s=min(t), max_s=max(t))
+            d["mlups"] = (int(k[1]) - 2) * (int(k[2]) - 2) * int(g[-1]["K_actual"]) / 1e6 / med
+            b = base.get((k[1], k[2], k[3]))
+            if b:
+                d["speedup"] = b / med
+                d["efficiency"] = d["speedup"] / int(g[-1]["N_actual"])
+        out.append(d)
+    out.sort(key=lambda d: (int(d["rows"]), d["version"] != "serial", int(d["N_requested"]), d["version"], d["schedule"], d["chunk"], d["tile"]))
+    return out
+
+def write(path, rows, cols):
+    with open(path, "w", newline="") as f:
+        w = csv.writer(f); w.writerow(cols)
+        for d in rows: w.writerow([d.get(c, "") for c in cols])
+    if "--best-tile" not in sys.argv: print("wrote", path)
+
+def do_files(names):
+    for n in names:
+        p = f"{RAW}/{n}.csv"
+        if os.path.exists(p): write(f"{PROC}/summary_{n}.csv", summarize(read(p)), COLS)
+        else: print("missing", p)
+
+def perf_summary():
+    EV = ["task-clock", "context-switches", "cycles", "instructions", "cache-misses", "L1-dcache-load-misses", "page-faults"]
+    out = []
+    for p in sorted(glob.glob(f"{PERF}/*.perf.txt")):
+        d = {"name": os.path.basename(p)[:-9]}
+        for line in open(p):
+            m = re.match(r"\s*([\d,\.]+)\s", line)
+            if not m: continue
+            for ev in EV:
+                if re.search(r"(^|[\s/])" + re.escape(ev) + r"(/|\s|:|$)", line):
+                    d[ev] = d.get(ev, 0.0) + float(m.group(1).replace(",", ""))   # hybrid CPUs: sum per-PMU lines
+        rp = p[:-9] + ".run.txt"
+        if os.path.exists(rp):
+            m = re.search(r"lattice_updates=([\d\.e\+]+)", open(rp).read())
+            if m: d["lattice_updates"] = float(m.group(1))
+        if d.get("cycles") and d.get("instructions"): d["IPC"] = d["instructions"] / d["cycles"]
+        if "cache-misses" in d and d.get("lattice_updates"): d["cache_misses_per_update"] = d["cache-misses"] / d["lattice_updates"]
+        if "L1-dcache-load-misses" in d and d.get("lattice_updates"): d["L1_misses_per_update"] = d["L1-dcache-load-misses"] / d["lattice_updates"]
+        out.append(d)
+    if out:
+        write(f"{PROC}/perf_summary.csv", out, ["name"] + EV + ["lattice_updates", "IPC", "cache_misses_per_update", "L1_misses_per_update"])
+
+def best_tile():
+    do_files(["task2c"])
+    rows = [r for r in read(f"{PROC}/summary_task2c.csv") if r["version"] == "tiled" and r["rows"] == "2048" and r["median_s"]]
+    if not rows: sys.exit("no tiled G=2048 results")
+    print(min(rows, key=lambda r: float(r["median_s"]))["tile"])
+
+if __name__ == "__main__":
+    a = sys.argv[1] if len(sys.argv) > 1 else ""
+    if a == "--best-tile":
+        best_tile()
+    elif a == "1": do_files(["task1"])
+    elif a == "2": do_files(["task2a", "task2b", "task2c"]); perf_summary()
+    else: sys.exit("usage: analyze_results.py 1|2|--best-tile")

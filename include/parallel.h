@@ -4,4 +4,10 @@
 /* Task 1b: #pragma omp parallel for on the outer row loop, schedule(static),
  * region created at every timestep, pointer swap only after the loop completes. */
 RunInfo par_basic_row(Grid *g, int K, int N);
+/* Task 2a: column-based order (outer = columns, inner = rows), same row-major layout */
+RunInfo par_col_static(Grid *g, int K, int N);
+/* Task 2b: row version with schedule(runtime); the caller picks the schedule with omp_set_schedule */
+RunInfo par_row_runtime(Grid *g, int K, int N);
+/* Task 2c: one parallel for over flattened tile ids, static block schedule */
+RunInfo par_tiled(Grid *g, int K, int N, int tile);
 #endif
