@@ -1,0 +1,15 @@
+LEVEL1_ICACHE_SIZE                  65536
+LEVEL1_ICACHE_ASSOC                 
+LEVEL1_ICACHE_LINESIZE              64
+LEVEL1_DCACHE_SIZE                  32768
+LEVEL1_DCACHE_ASSOC                 8
+LEVEL1_DCACHE_LINESIZE              64
+LEVEL2_CACHE_SIZE                   2097152
+LEVEL2_CACHE_ASSOC                  16
+LEVEL2_CACHE_LINESIZE               64
+LEVEL3_CACHE_SIZE                   12582912
+LEVEL3_CACHE_ASSOC                  12
+LEVEL3_CACHE_LINESIZE               64
+LEVEL4_CACHE_SIZE                   
+LEVEL4_CACHE_ASSOC                  
+LEVEL4_CACHE_LINESIZE               

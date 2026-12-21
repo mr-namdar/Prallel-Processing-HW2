@@ -1,0 +1,2 @@
+gcc (Ubuntu 15.3.0-4ubuntu1) 15.3.0
+Linux mr-namdar-730QED 7.3.0-15-generic #15-Ubuntu SMP PREEMPT_DYNAMIC Mon Nov 30 18:49:54 UTC 2026 x86_64 GNU/Linux

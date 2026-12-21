@@ -1,0 +1,16 @@
+# The following is the parsable format, which can be fed to other
+# programs. Each different item in every column has an unique ID
+# starting usually from zero.
+# CPU,Core,Socket,Maxmhz,Minmhz
+0,0,0,4400.0000,400.0000
+1,0,0,4400.0000,400.0000
+2,1,0,4400.0000,400.0000
+3,1,0,4400.0000,400.0000
+4,2,0,3300.0000,400.0000
+5,3,0,3300.0000,400.0000
+6,4,0,3300.0000,400.0000
+7,5,0,3300.0000,400.0000
+8,6,0,3300.0000,400.0000
+9,7,0,3300.0000,400.0000
+10,8,0,3300.0000,400.0000
+11,9,0,3300.0000,400.0000

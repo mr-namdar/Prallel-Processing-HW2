@@ -1,0 +1,3 @@
+Affinity policy: pin to P-core CPUs [0,1,2,3]; H = 4 hardware threads in that set.
+Check lscpu_e.txt: P-cores should be the CPUs with the higher MAXMHZ (and SMT siblings).
+Override with: PCORE_CPUS=<list> scripts/collect_system_info.sh

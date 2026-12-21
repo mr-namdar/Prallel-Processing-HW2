@@ -1,0 +1,3 @@
+governor(s):
+     12 powersave
+intel_pstate no_turbo: 0
