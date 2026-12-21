@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""usage: analyze_results.py 1 | 2 | --best-tile
+"""usage: analyze_results.py 1 | 2 | 3 | --best-tile
 Raw CSV -> results/processed: median/min/max over the 3 runs, S(N)=T_serial/T_parallel(N) when a serial
 baseline exists for the same workload, E(N)=S/N, MLUPS=(R-2)(C-2)K_actual/(1e6 T). Task 2 also parses perf logs."""
 import csv, glob, os, re, statistics as st, sys
@@ -72,6 +72,26 @@ def perf_summary():
     if out:
         write(f"{PROC}/perf_summary.csv", out, ["name"] + EV + ["lattice_updates", "IPC", "cache_misses_per_update", "L1_misses_per_update"])
 
+def ratios3():
+    """3a: T_repeated / T_persistent per (G,N);  3b: T_nowait / T_persistent per G at N=H (persistent from 3a)."""
+    a = {(r["version"], r["rows"], r["N_requested"]): r for r in read(f"{PROC}/summary_task3a.csv") if r["median_s"]}
+    out = []
+    for (v, g, n), r in sorted(a.items(), key=lambda kv: (int(kv[0][1]), int(kv[0][2]))):
+        if v == "basic_row" and ("persistent", g, n) in a:
+            p = a[("persistent", g, n)]
+            out.append(dict(rows=g, N=n, repeated_s=r["median_s"], persistent_s=p["median_s"],
+                            repeated_mlups=r["mlups"], persistent_mlups=p["mlups"],
+                            ratio=float(r["median_s"]) / float(p["median_s"])))
+    write(f"{PROC}/task3a_ratio.csv", out, ["rows", "N", "repeated_s", "persistent_s", "repeated_mlups", "persistent_mlups", "ratio"])
+    if os.path.exists(f"{PROC}/summary_task3b.csv"):
+        out = []
+        for r in read(f"{PROC}/summary_task3b.csv"):
+            p = a.get(("persistent", r["rows"], r["N_requested"]))
+            if p and r["median_s"]:
+                out.append(dict(rows=r["rows"], N=r["N_requested"], persistent_s=p["median_s"], nowait_barrier_s=r["median_s"],
+                                ratio_nowait_over_persistent=float(r["median_s"]) / float(p["median_s"])))
+        write(f"{PROC}/task3b_ratio.csv", out, ["rows", "N", "persistent_s", "nowait_barrier_s", "ratio_nowait_over_persistent"])
+
 def best_tile():
     do_files(["task2c"])
     rows = [r for r in read(f"{PROC}/summary_task2c.csv") if r["version"] == "tiled" and r["rows"] == "2048" and r["median_s"]]
@@ -84,4 +104,5 @@ if __name__ == "__main__":
         best_tile()
     elif a == "1": do_files(["task1"])
     elif a == "2": do_files(["task2a", "task2b", "task2c"]); perf_summary()
-    else: sys.exit("usage: analyze_results.py 1|2|--best-tile")
+    elif a == "3": do_files(["task3a", "task3b"]); ratios3(); perf_summary()
+    else: sys.exit("usage: analyze_results.py 1|2|3|--best-tile")

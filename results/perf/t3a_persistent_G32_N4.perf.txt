@@ -1,0 +1,22 @@
+# started on Mon Dec 21 12:40:06 2026
+
+
+ Performance counter stats for 'build/heat profile --version persistent --G 32 --K 500 --threads 4':
+
+          3,683.68 msec task-clock                                                            
+           878,774      context-switches                                                      
+     <not counted>      cpu_atom/cycles/                                                        (0.00%)
+     7,164,271,789      cpu_core/cycles/                                                      
+     <not counted>      cpu_atom/instructions/                                                  (0.00%)
+     9,075,659,655      cpu_core/instructions/                                                
+     <not counted>      cpu_atom/cache-misses/                                                  (0.00%)
+            93,408      cpu_core/cache-misses/                                                
+   <not supported>      cpu_atom/L1-dcache-load-misses/                                       
+       124,265,841      cpu_core/L1-dcache-load-misses/                                       
+
+       2.011469690 seconds time elapsed
+
+       0.495872000 seconds user
+       3.610496000 seconds sys
+
+

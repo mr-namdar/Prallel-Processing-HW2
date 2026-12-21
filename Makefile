@@ -8,17 +8,20 @@ SRC := $(filter-out src/main.c,$(SRC))
 OBJ := $(patsubst src/%.c,build/%.o,$(SRC))
 HDR := $(wildcard include/*.h)
 
-.PHONY: all test system-info task1 task2 profile2 analyze1 analyze2 plots1 plots2 clean help
+.PHONY: all test system-info task1 task2 task3 profile2 profile3 analyze1 analyze2 analyze3 plots1 plots2 plots3 clean help
 all: build/heat
 
 help:
 	@echo "make              build ./build/heat"
-	@echo "make test         correctness tests (Tasks 1-2)"
+	@echo "make test         correctness tests (Tasks 1-3)"
 	@echo "make task1        Task 1 experiments  -> results/raw/task1.csv + heatmaps"
 	@echo "make plots1       Task 1 analysis + plots -> plots/task1/"
 	@echo "make task2        Task 2 experiments  -> results/raw/task2{a,b,c}.csv"
 	@echo "make profile2     Task 2 perf stat runs -> results/perf/   (run after make task2)"
 	@echo "make plots2       Task 2 analysis + plots -> plots/task2/"
+	@echo "make task3        Task 3: repeated vs persistent region, nowait+barrier -> results/raw/task3{a,b}.csv"
+	@echo "make profile3     Task 3 perf stat (repeated and persistent at H, G=32) -> results/perf/"
+	@echo "make plots3       Task 3 analysis + plots -> plots/task3/"
 
 build:
 	mkdir -p build
@@ -44,14 +47,26 @@ task1: build/heat system-info
 task2: build/heat system-info
 	./scripts/run_sweep.sh task2
 
+task3: build/heat system-info
+	./scripts/run_sweep.sh task3
+
 profile2: build/heat
 	./scripts/run_sweep.sh profile2
+
+profile3: build/heat
+	./scripts/run_sweep.sh profile3
 
 analyze1:
 	python3 scripts/analyze_results.py 1
 
 analyze2:
 	python3 scripts/analyze_results.py 2
+
+analyze3:
+	python3 scripts/analyze_results.py 3
+
+plots3: analyze3
+	python3 scripts/generate_plots.py 3
 
 plots1: analyze1
 	python3 scripts/generate_plots.py 1

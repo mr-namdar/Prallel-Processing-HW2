@@ -11,7 +11,8 @@ static const char *opt(int argc, char **argv, const char *key, const char *def) 
 
 static void usage(void) {
     puts("usage: heat <command> [options]\n"
-         "  run      --version serial|basic_row|col_static|row_runtime|tiled --G n --K 100 --threads N\n"
+         "  run      --version serial|basic_row|col_static|row_runtime|tiled|\n"
+         "           persistent|persistent_nowait --G n --K 100 --threads N\n"
          "           [--schedule static|dynamic|guided --chunk c] [--tile t] [--repeat n] --csv file\n"
          "  profile  (same options as run, no --csv) [--target-seconds 2]   for perf stat\n"
          "  heatmap  --G n --K k --out file.csv\n"

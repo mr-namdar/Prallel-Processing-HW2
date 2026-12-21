@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/run_sweep.sh task1 | task2 | profile2
+# usage: scripts/run_sweep.sh task1 | task2 | task3 | profile2 | profile3
 # Pinned to the P-core CPU set, OMP_DYNAMIC=FALSE. ./heat does warm-up + 3 measured runs per config.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,6 +21,7 @@ fresh(){ for f in "$@"; do if [ -f "$f" ]; then mv "$f" "$f.bak.$(date +%Y%m%d-%
 TLIST=$(for t in 1 2 4 8 "$H"; do if [ "$t" -le "$H" ]; then echo "$t"; fi; done | sort -nu | tr '\n' ' ')
 NLIST2=$(for t in 2 "$H"; do if [ "$t" -le "$H" ]; then echo "$t"; fi; done | sort -nu | tr '\n' ' ')
 [ -n "$NLIST2" ] || NLIST2=$H
+NLIST3=$(for t in 1 2 "$H"; do if [ "$t" -le "$H" ]; then echo "$t"; fi; done | sort -nu | tr '\n' ' ')
 
 task1() { local f=$RAW/task1.csv; fresh $f
   for K in 1 20 100; do heat heatmap --G 256 --K $K --out $RAW/heatmap_G256_K$K.csv; done
@@ -36,6 +37,13 @@ task2() { fresh $RAW/task2a.csv $RAW/task2b.csv $RAW/task2c.csv
   echo "== 2c tiling (N=H, K=100)"; f=$RAW/task2c.csv
   for G in 1024 2048; do R --version basic_row --G $G --K 100 --threads $H --csv $f
     for T in 16 32 64; do R --version tiled --G $G --K 100 --threads $H --tile $T --csv $f; done; done; }
+
+task3() { fresh $RAW/task3a.csv $RAW/task3b.csv
+  echo "== 3a repeated (basic_row) vs persistent, K=500, N=$NLIST3"; local f=$RAW/task3a.csv
+  for G in 32 128 1024; do for N in $NLIST3; do for v in basic_row persistent; do
+    R --version $v --G $G --K 500 --threads $N --csv $f; done; done; done
+  echo "== 3b nowait + explicit barrier at N=H=$H, K=500"; f=$RAW/task3b.csv
+  for G in 32 1024; do R --version persistent_nowait --G $G --K 500 --threads $H --csv $f; done; }
 
 # perf stat: ONE implementation per process; hardware counters if available, else software events
 perf_probe() {
@@ -58,8 +66,12 @@ profile2() { perf_probe
   perf_run t2c_tile${BT}_G2048_N$H $H --version tiled --tile "$BT" --G 2048 --K 100   # 2c
   perf_run t2c_untiled_G2048_N$H $H --version basic_row --G 2048 --K 100; }
 
+profile3() { perf_probe                                      # 3a: both versions at H, G=32, K=500
+  perf_run t3a_repeated_G32_N$H   $H --version basic_row  --G 32 --K 500
+  perf_run t3a_persistent_G32_N$H $H --version persistent --G 32 --K 500; }
+
 case "${1:-}" in
-  task1|task2|profile2) "$1" ;;
-  *) echo "usage: $0 task1|task2|profile2"; exit 1 ;;
+  task1|task2|task3|profile2|profile3) "$1" ;;
+  *) echo "usage: $0 task1|task2|task3|profile2|profile3"; exit 1 ;;
 esac
 echo "done."

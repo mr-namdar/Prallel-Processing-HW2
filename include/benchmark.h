@@ -3,7 +3,8 @@
 #include <stdio.h>
 #include "grid.h"
 
-typedef enum { V_SERIAL = 0, V_BASIC_ROW, V_COL_STATIC, V_ROW_RUNTIME, V_TILED } Version;
+typedef enum { V_SERIAL = 0, V_BASIC_ROW, V_COL_STATIC, V_ROW_RUNTIME, V_TILED,
+               V_PERSISTENT, V_PERSISTENT_NOWAIT } Version;
 
 typedef struct {
     Version v;

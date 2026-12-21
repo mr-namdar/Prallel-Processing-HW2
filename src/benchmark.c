@@ -14,6 +14,7 @@
 static const struct { const char *name; Version v; } VTAB[] = {
     {"serial", V_SERIAL}, {"basic_row", V_BASIC_ROW}, {"col_static", V_COL_STATIC},
     {"row_runtime", V_ROW_RUNTIME}, {"tiled", V_TILED},
+    {"persistent", V_PERSISTENT}, {"persistent_nowait", V_PERSISTENT_NOWAIT},
 };
 #define NV (sizeof VTAB / sizeof VTAB[0])
 
@@ -57,6 +58,8 @@ RunInfo bench_dispatch(const Config *c, Grid *g) {
     case V_COL_STATIC:  return par_col_static(g, c->K, c->N);
     case V_ROW_RUNTIME: return par_row_runtime(g, c->K, c->N);
     case V_TILED:       return par_tiled(g, c->K, c->N, c->tile);
+    case V_PERSISTENT:  return par_persistent(g, c->K, c->N);
+    case V_PERSISTENT_NOWAIT: return par_persistent_nowait(g, c->K, c->N);
     default:            return serial_run(g, c->K);
     }
 }

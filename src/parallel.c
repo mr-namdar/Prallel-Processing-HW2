@@ -97,3 +97,63 @@ RunInfo par_tiled(Grid *g, int K, int N, int tile) {
     RunInfo r = { old, K, actual };
     return r;
 }
+
+/* ---- Task 3a: persistent parallel region.
+ * `old` / `nw` are SHARED pointers; only the thread that executes `single` changes them.
+ * Per timestep there are exactly two synchronisation points, both implicit barriers:
+ *   1. end of `omp for`   : every row of nw is written before anyone swaps the pointers
+ *   2. end of `omp single`: the swap is visible to every thread before the next timestep reads it
+ * Every thread encounters the same constructs in the same order (the K loop is private and identical). */
+RunInfo par_persistent(Grid *g, int K, int N) {
+    const size_t R = g->R, C = g->C;
+    double *old = g->a, *nw = g->b;
+    int actual = 0;
+    #pragma omp parallel num_threads(N) shared(old, nw, actual)
+    {
+        #pragma omp single nowait
+        actual = omp_get_num_threads();             /* team size observed inside the region */
+        for (int k = 0; k < K; k++) {
+            #pragma omp for schedule(static)
+            for (long i = 1; i < (long)R - 1; i++) {
+                const size_t base = (size_t)i * C;
+                for (size_t j = 1; j + 1 < C; j++) {
+                    const size_t p = base + j;
+                    nw[p] = update_cell(old, p, C);
+                }
+            }
+            #pragma omp single
+            { double *t = old; old = nw; nw = t; }
+        }
+    }
+    RunInfo r = { old, K, actual };
+    return r;
+}
+
+/* ---- Task 3b: the loop-end barrier is removed with nowait, but an EXPLICIT barrier is placed
+ * before the swap, so no thread can swap while another is still writing (correct version).
+ * The synchronisation after `single` is kept. */
+RunInfo par_persistent_nowait(Grid *g, int K, int N) {
+    const size_t R = g->R, C = g->C;
+    double *old = g->a, *nw = g->b;
+    int actual = 0;
+    #pragma omp parallel num_threads(N) shared(old, nw, actual)
+    {
+        #pragma omp single nowait
+        actual = omp_get_num_threads();
+        for (int k = 0; k < K; k++) {
+            #pragma omp for schedule(static) nowait
+            for (long i = 1; i < (long)R - 1; i++) {
+                const size_t base = (size_t)i * C;
+                for (size_t j = 1; j + 1 < C; j++) {
+                    const size_t p = base + j;
+                    nw[p] = update_cell(old, p, C);
+                }
+            }
+            #pragma omp barrier
+            #pragma omp single
+            { double *t = old; old = nw; nw = t; }
+        }
+    }
+    RunInfo r = { old, K, actual };
+    return r;
+}

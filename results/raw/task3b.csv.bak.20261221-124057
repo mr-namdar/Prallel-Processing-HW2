@@ -1,0 +1,7 @@
+version,rows,cols,K_requested,K_actual,N_requested,N_actual,schedule,chunk,tile,mode,tol,repeat,run,time_s,checksum,max_error,ok,status
+persistent_nowait,32,32,500,500,4,4,static,NA,NA,fixed,NA,223,1,2.701083058e-03,2.429834680052e+04,0.000e+00,1,ok
+persistent_nowait,32,32,500,500,4,4,static,NA,NA,fixed,NA,223,2,2.659744009e-03,2.429834680052e+04,0.000e+00,1,ok
+persistent_nowait,32,32,500,500,4,4,static,NA,NA,fixed,NA,223,3,6.679409099e-03,2.429834680052e+04,0.000e+00,1,ok
+persistent_nowait,1024,1024,500,500,4,4,static,NA,NA,fixed,NA,1,1,4.995400570e-01,1.326693521750e+06,0.000e+00,1,ok
+persistent_nowait,1024,1024,500,500,4,4,static,NA,NA,fixed,NA,1,2,5.013433090e-01,1.326693521750e+06,0.000e+00,1,ok
+persistent_nowait,1024,1024,500,500,4,4,static,NA,NA,fixed,NA,1,3,4.481125120e-01,1.326693521750e+06,0.000e+00,1,ok
