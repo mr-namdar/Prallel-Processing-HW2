@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""usage: analyze_results.py 1 | 2 | 3 | 4 | --best-tile
+"""usage: analyze_results.py [1 | 2 | 3 | 4 | 5 | --best-tile | --threshold-only]
 Raw CSV -> results/processed: median/min/max over the 3 runs, S(N)=T_serial/T_parallel(N) when a serial
 baseline exists for the same workload, E(N)=S/N, MLUPS=(R-2)(C-2)K_actual/(1e6 T). Task 2 also parses perf logs."""
 import csv, glob, os, re, statistics as st, sys
@@ -131,6 +131,74 @@ def task4_tables():
                              stencil_only_s=base["median_s"], residual_overhead=float(r["median_s"]) / float(base["median_s"])))
     write(f"{PROC}/task4_residual_overhead.csv", rows, ["version", "G", "tol", "N", "K_actual", "convergence_s", "stencil_only_s", "residual_overhead"])
 
+def threshold_rule():
+    do_files(["task5b"])
+    pts = sorted((int(r["rows"]), float(r["speedup"])) for r in read(f"{PROC}/summary_task5b.csv") if r["version"] == "persistent" and r["speedup"])
+    thr = None
+    for i, (g, _) in enumerate(pts):
+        if all(sp >= 1.05 for _, sp in pts[i:]):
+            thr = g
+            break
+    note = "clear crossover" if thr else "no sustained crossover: conservative rule, never parallelise"
+    thr = thr if thr else 10**9
+    open(f"{PROC}/threshold.txt", "w").write(f"{thr}\n")
+    with open(f"{PROC}/threshold_rule.txt", "w") as f:
+        f.write(f"rule: parallel iff G >= {thr} ({note}; smallest measured G whose median speedup and that of every larger measured G is >= 1.05)\n")
+        for g, sp in pts: f.write(f"G={g} speedup={sp:.3f}\n")
+    print(open(f"{PROC}/threshold_rule.txt").read())
+
+def parse_size(v, unit):
+    v = float(v)
+    u = unit.upper()
+    return v * (1024 ** 3 if u.startswith("G") else 1024 ** 2 if u.startswith("M") else 1024)
+
+def cache_sizes():
+    out = {}
+    p = "system-info/cache_getconf_pcore.txt"
+    if os.path.exists(p):
+        for line in open(p):
+            m = re.match(r"\s*LEVEL([123])_(D?CACHE|CACHE)_SIZE\s+(\d+)", line)
+            if m and int(m.group(3)) > 0 and (m.group(1) != "1" or m.group(2) == "DCACHE"): out["L" + m.group(1)] = int(m.group(3))
+    if len(out) < 3 and os.path.exists("system-info/lscpu.txt"):
+        for line in open("system-info/lscpu.txt"):
+            m = re.match(r"\s*(L1d|L2|L3)(?: cache)?:\s*([\d\.]+)\s*(KiB|MiB|GiB|K|M|G)\w*(?:\s*\((\d+) instances?\))?", line)
+            if m:
+                key = {"L1d": "L1", "L2": "L2", "L3": "L3"}[m.group(1)]
+                tot = parse_size(m.group(2), m.group(3))
+                n = int(m.group(4)) if m.group(4) else 1
+                out.setdefault(key, int(tot / (n if key != "L3" else 1)))
+    return out
+
+def working_set():
+    c = cache_sizes()
+    H = 1
+    if os.path.exists("system-info/H.txt"): H = int(open("system-info/H.txt").read().strip() or 1)
+    rows = []
+    for G in (16, 32, 48, 64, 128, 192, 256, 512, 768, 1024, 2048):
+        ws = 2 * G * G * 8
+        d = dict(G=G, working_set_bytes=ws, working_set_MiB=round(ws / 2 ** 20, 4), share_per_thread_at_H_bytes=ws // H)
+        for lvl, name in (("L1", "L1d_per_core"), ("L2", "L2_per_core"), ("L3", "L3_shared")):
+            d[name + "_bytes"] = c.get(lvl, "")
+            d["fits_" + name] = int(ws <= c[lvl]) if lvl in c else ""
+        rows.append(d)
+    cols = ["G", "working_set_bytes", "working_set_MiB", "share_per_thread_at_H_bytes", "L1d_per_core_bytes", "fits_L1d_per_core", "L2_per_core_bytes", "fits_L2_per_core", "L3_shared_bytes", "fits_L3_shared"]
+    write(f"{PROC}/task5_working_set.csv", rows, cols)
+
+def task5_tables():
+    s = {(r["version"], r["rows"], r["N_requested"]): r for r in read(f"{PROC}/summary_task5c.csv") if r["median_s"]}
+    rows = []
+    for G in sorted({k[1] for k in s}, key=int):
+        ser = s.get(("serial", G, "1"))
+        par = next((r for k, r in s.items() if k[0] == "persistent" and k[1] == G), None)
+        ada = next((r for k, r in s.items() if k[0] == "adaptive" and k[1] == G), None)
+        if not (ser and par and ada): continue
+        best = min(float(ser["median_s"]), float(par["median_s"]))
+        rows.append(dict(G=G, serial_s=ser["median_s"], always_parallel_s=par["median_s"], adaptive_s=ada["median_s"],
+                         adaptive_N_actual=ada["N_actual"], best_of_serial_parallel_s=best,
+                         adaptive_over_best=float(ada["median_s"]) / best,
+                         adaptive_speedup=ada["speedup"], parallel_speedup=par["speedup"]))
+    write(f"{PROC}/task5c_comparison.csv", rows, ["G", "serial_s", "always_parallel_s", "adaptive_s", "adaptive_N_actual", "best_of_serial_parallel_s", "adaptive_over_best", "adaptive_speedup", "parallel_speedup"])
+
 def best_tile():
     do_files(["task2c"])
     rows = [r for r in read(f"{PROC}/summary_task2c.csv") if r["version"] == "tiled" and r["rows"] == "2048" and r["median_s"]]
@@ -141,8 +209,22 @@ if __name__ == "__main__":
     a = sys.argv[1] if len(sys.argv) > 1 else ""
     if a == "--best-tile":
         best_tile()
+    elif a == "":
+        have = lambda n: os.path.exists(f"{RAW}/{n}.csv")
+        do_files([n for n in ("task1", "task2a", "task2b", "task2c", "task3a", "task3b", "task4", "task5a", "task5b", "task5c") if have(n)])
+        if have("task3a") and have("task3b"): ratios3()
+        if have("task4") and have("task4_convergence"): task4_tables()
+        if have("task5c"): task5_tables()
+        if have("task5a"): working_set()
+        perf_summary()
     elif a == "1": do_files(["task1"])
     elif a == "2": do_files(["task2a", "task2b", "task2c"]); perf_summary()
+    elif a == "5":
+        do_files(["task5a", "task5b", "task5c"])
+        if os.path.exists(f"{RAW}/task5c.csv"): task5_tables()
+        working_set()
+        perf_summary()
+    elif a == "--threshold-only": threshold_rule()
     elif a == "4": do_files(["task4"]); task4_tables()
     elif a == "3": do_files(["task3a", "task3b"]); ratios3(); perf_summary()
-    else: sys.exit("usage: analyze_results.py 1|2|3|4|--best-tile")
+    else: sys.exit("usage: analyze_results.py [1|2|3|4|5|--best-tile|--threshold-only]")

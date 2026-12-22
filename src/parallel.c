@@ -157,3 +157,30 @@ RunInfo par_persistent_nowait(Grid *g, int K, int N) {
     RunInfo r = { old, K, actual, 0.0, 0 };
     return r;
 }
+
+RunInfo par_adaptive(Grid *g, int K, int N, int threshold_G) {
+    const size_t R = g->R, C = g->C;
+    const size_t G = R < C ? R : C;
+    const int par = (threshold_G <= 0) || (G >= (size_t)threshold_G);
+    double *old = g->a, *nw = g->b;
+    int actual = 0;
+    #pragma omp parallel num_threads(N) if(par) shared(old, nw, actual)
+    {
+        #pragma omp single nowait
+        actual = omp_get_num_threads();
+        for (int k = 0; k < K; k++) {
+            #pragma omp for schedule(static)
+            for (long i = 1; i < (long)R - 1; i++) {
+                const size_t base = (size_t)i * C;
+                for (size_t j = 1; j + 1 < C; j++) {
+                    const size_t p = base + j;
+                    nw[p] = update_cell(old, p, C);
+                }
+            }
+            #pragma omp single
+            { double *t = old; old = nw; nw = t; }
+        }
+    }
+    RunInfo r = { old, K, actual, 0.0, 0 };
+    return r;
+}

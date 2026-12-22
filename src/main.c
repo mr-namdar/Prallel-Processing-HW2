@@ -14,6 +14,7 @@ static void usage(void) {
          "  run        --version V --G n --K 100 --threads N [--repeat n] --csv file\n"
          "             [--schedule static|dynamic|guided --chunk c] [--tile t]\n"
          "             [--tol x --maxK 2000 --conv-csv file]   (conv_* versions)\n"
+         "             [--threshold G]                         (adaptive: parallel iff G >= threshold)\n"
          "  profile    same options as run, without --csv  [--target-seconds 2]\n"
          "  residuals  --version conv_* --G n --tol x --threads N --out file\n"
          "  heatmap    --G n --K k --out file.csv\n"
@@ -38,6 +39,7 @@ static int parse_config(int argc, char **argv, Config *c) {
     c->tile = atoi(opt(argc, argv, "--tile", "0"));
     c->tol = atof(opt(argc, argv, "--tol", "0.01"));
     c->maxK = atoi(opt(argc, argv, "--maxK", "2000"));
+    c->threshold = atoi(opt(argc, argv, "--threshold", "0"));
     if (c->R < 3 || c->N < 1) { fprintf(stderr, "bad size/threads\n"); return -1; }
     if (c->v == V_TILED && c->tile < 1) { fprintf(stderr, "--tile required for tiled\n"); return -1; }
     if (strcmp(c->sched, "static") && strcmp(c->sched, "dynamic") && strcmp(c->sched, "guided")) {

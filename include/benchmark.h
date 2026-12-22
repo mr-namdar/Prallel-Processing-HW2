@@ -5,7 +5,7 @@
 
 typedef enum {
     V_SERIAL = 0, V_BASIC_ROW, V_COL_STATIC, V_ROW_RUNTIME, V_TILED,
-    V_PERSISTENT, V_PERSISTENT_NOWAIT,
+    V_PERSISTENT, V_PERSISTENT_NOWAIT, V_ADAPTIVE,
     V_CONV_SERIAL, V_CONV_CRITICAL, V_CONV_REDUCTION
 } Version;
 
@@ -20,6 +20,7 @@ typedef struct {
     double tol;
     int maxK;
     int repeat;
+    int threshold;
 } Config;
 
 #define CSV_MAIN_HEADER "version,rows,cols,K_requested,K_actual,N_requested,N_actual,schedule,chunk,tile,mode,tol,repeat,run,time_s,checksum,max_error,ok,status"

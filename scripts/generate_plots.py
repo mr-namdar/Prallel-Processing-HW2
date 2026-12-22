@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""usage: generate_plots.py 1 | 2 | 3 | 4   (regenerable from results/processed + raw heatmaps)"""
+"""usage: generate_plots.py 1 | 2 | 3 | 4 | 5   (regenerable from results/processed + raw heatmaps)"""
 import csv, os, sys
 import matplotlib
 matplotlib.use("Agg")
@@ -95,6 +95,61 @@ def plots2():
         ax.bar(range(len(rows)), [float(r[key]) for r in rows])
         ax.set_xticks(range(len(rows))); ax.set_xticklabels([r["name"] for r in rows], rotation=30, ha="right", fontsize=7)
         ax.set_ylabel(yl); ax.set_title("Task 2 perf stat: " + key); ax.grid(axis="y", alpha=.3)
+        save(fig, f"{OUT}/perf_{key}.png")
+
+def plots5():
+    OUT = "plots/task5"
+    a = [r for r in read(f"{PROC}/summary_task5a.csv") if r["version"] != "serial" and r["median_s"]]
+    if a:
+        Gs = sorted({int(r["rows"]) for r in a})
+        for key, yl, ideal in (("speedup", "S(N) = T_serial / T_parallel(N)", True), ("efficiency", "E(N) = S(N) / N", False), ("mlups", "MLUPS", False)):
+            fig, ax = plt.subplots(figsize=(7, 4.5))
+            for gi, G in enumerate(Gs):
+                for v, ls in (("basic_row", "--"), ("persistent", "-")):
+                    pts = sorted((int(r["N_actual"]), float(r[key])) for r in a if r["version"] == v and int(r["rows"]) == G and r[key])
+                    if pts: ax.plot(*zip(*pts), ls, marker="o", color=f"C{gi}", label=f"{v} G={G}")
+            xs = sorted({int(r["N_actual"]) for r in a})
+            if key == "speedup": ax.plot(xs, xs, "k:", lw=.9, label="ideal")
+            if key == "efficiency": ax.axhline(1.0, color="k", ls=":", lw=.9)
+            ax.set_xlabel("threads N"); ax.set_ylabel(yl); ax.set_title(f"Task 5a: {key} (K=100, static block)")
+            ax.grid(alpha=.3); ax.legend(fontsize=6, ncol=2)
+            save(fig, f"{OUT}/strong_{key}.png")
+    b = [r for r in read(f"{PROC}/summary_task5b.csv") if r["median_s"]]
+    if b:
+        pts = sorted((int(r["rows"]), float(r["speedup"])) for r in b if r["version"] == "persistent" and r["speedup"])
+        thr = open(f"{PROC}/threshold.txt").read().strip() if os.path.exists(f"{PROC}/threshold.txt") else None
+        fig, ax = plt.subplots(figsize=(6.5, 4))
+        ax.plot(*zip(*pts), "o-", label="persistent, N=H")
+        ax.axhline(1.0, color="k", ls="--", lw=.8)
+        if thr and int(thr) < 10 ** 8: ax.axvline(int(thr), color="r", ls=":", label=f"frozen threshold G >= {thr}")
+        ax.set_xscale("log", base=2); ax.set_xlabel("grid size G"); ax.set_ylabel("speedup over serial")
+        ax.set_title("Task 5b: break-even (K=100)"); ax.grid(alpha=.3, which="both"); ax.legend()
+        save(fig, f"{OUT}/breakeven_speedup.png")
+        fig, ax = plt.subplots(figsize=(6.5, 4))
+        for v in ("serial", "persistent"):
+            q = sorted((int(r["rows"]), float(r["median_s"])) for r in b if r["version"] == v)
+            ax.plot(*zip(*q), "o-", label=v)
+        ax.set_xscale("log", base=2); ax.set_yscale("log"); ax.set_xlabel("grid size G"); ax.set_ylabel("time per simulation (s)")
+        ax.set_title("Task 5b: time vs grid size (K=100)"); ax.grid(alpha=.3, which="both"); ax.legend()
+        save(fig, f"{OUT}/breakeven_time.png")
+    c = read(f"{PROC}/summary_task5c.csv")
+    if c:
+        groups = [f"G={g}" for g in sorted({int(r["rows"]) for r in c})]
+        def get(grp, s):
+            g = grp.split("=")[1]
+            v = {"serial": "serial", "always parallel": "persistent", "adaptive": "adaptive"}[s]
+            return next((r for r in c if r["version"] == v and r["rows"] == g), None)
+        names = ["serial", "always parallel", "adaptive"]
+        bars(groups, names, get, "Task 5c: unseen grid sizes (K=100)", "time per simulation (s)", f"{OUT}/adaptive_time.png")
+        bars(groups, names[1:], get, "Task 5c: speedup over serial", "speedup", f"{OUT}/adaptive_speedup.png", err=False)
+    pf = [r for r in read(f"{PROC}/perf_summary.csv") if r["name"].startswith("t5")]
+    for key, yl in (("L1_misses_per_update", "L1-dcache-load-misses per lattice update"), ("cache_misses_per_update", "cache-misses per lattice update"), ("IPC", "instructions per cycle")):
+        rows = [r for r in pf if r.get(key)]
+        if not rows: continue
+        fig, ax = plt.subplots(figsize=(1.8 * len(rows) + 2, 4))
+        ax.bar(range(len(rows)), [float(r[key]) for r in rows])
+        ax.set_xticks(range(len(rows))); ax.set_xticklabels([r["name"] for r in rows], rotation=30, ha="right", fontsize=7)
+        ax.set_ylabel(yl); ax.set_title("Task 5 perf stat: " + key); ax.grid(axis="y", alpha=.3)
         save(fig, f"{OUT}/perf_{key}.png")
 
 def plots4():
@@ -194,4 +249,4 @@ def plots3():
         save(fig, f"{OUT}/perf_{key}.png")
 
 if __name__ == "__main__":
-    {"1": plots1, "2": plots2, "3": plots3, "4": plots4}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit("usage: generate_plots.py 1|2|3|4"))()
+    {"1": plots1, "2": plots2, "3": plots3, "4": plots4, "5": plots5}.get(sys.argv[1] if len(sys.argv) > 1 else "", lambda: sys.exit("usage: generate_plots.py 1|2|3|4|5"))()

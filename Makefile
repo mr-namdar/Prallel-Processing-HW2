@@ -8,12 +8,12 @@ SRC := $(filter-out src/main.c,$(SRC))
 OBJ := $(patsubst src/%.c,build/%.o,$(SRC))
 HDR := $(wildcard include/*.h)
 
-.PHONY: all test system-info task1 task2 task3 task4 profile2 profile3 analyze1 analyze2 analyze3 analyze4 plots1 plots2 plots3 plots4 clean help
+.PHONY: all test system-info task1 task2 task3 task4 task5a task5b task5c task5 profile2 profile3 profile5 analyze1 analyze2 analyze3 analyze4 analyze5 plots1 plots2 plots3 plots4 plots5 clean help
 all: build/heat
 
 help:
 	@echo "make              build ./build/heat"
-	@echo "make test         correctness tests (Tasks 1-4)"
+	@echo "make test         correctness tests (Tasks 1-5)"
 	@echo "make task1        Task 1 experiments  -> results/raw/task1.csv + heatmaps"
 	@echo "make plots1       Task 1 analysis + plots -> plots/task1/"
 	@echo "make task2        Task 2 experiments  -> results/raw/task2{a,b,c}.csv"
@@ -24,6 +24,12 @@ help:
 	@echo "make plots3       Task 3 analysis + plots -> plots/task3/"
 	@echo "make task4        Task 4: serial/critical/reduction convergence, residual history -> results/raw/task4*.csv"
 	@echo "make plots4       Task 4 analysis + plots -> plots/task4/"
+	@echo "make task5a       Task 5a strong scaling (serial, basic_row, persistent; G=256..2048)"
+	@echo "make task5b       Task 5b break-even sweep, freezes the threshold rule"
+	@echo "make task5c       Task 5c adaptive vs always-parallel vs serial on unseen sizes (needs 5b)"
+	@echo "make task5        5a, 5b, 5c in order"
+	@echo "make profile5     Task 5 perf stat (persistent at H, G=256 and 2048)"
+	@echo "make plots5       Task 5 analysis + plots -> plots/task5/"
 
 build:
 	mkdir -p build
@@ -55,6 +61,21 @@ task3: build/heat system-info
 task4: build/heat system-info
 	./scripts/run_sweep.sh task4
 
+task5a: build/heat system-info
+	./scripts/run_sweep.sh task5a
+
+task5b: build/heat system-info
+	./scripts/run_sweep.sh task5b
+
+task5c: build/heat system-info
+	./scripts/run_sweep.sh task5c
+
+task5: build/heat system-info
+	./scripts/run_sweep.sh task5
+
+profile5: build/heat
+	./scripts/run_sweep.sh profile5
+
 profile2: build/heat
 	./scripts/run_sweep.sh profile2
 
@@ -78,6 +99,12 @@ analyze4:
 
 plots4: analyze4
 	python3 scripts/generate_plots.py 4
+
+analyze5:
+	python3 scripts/analyze_results.py 5
+
+plots5: analyze5
+	python3 scripts/generate_plots.py 5
 
 plots1: analyze1
 	python3 scripts/generate_plots.py 1

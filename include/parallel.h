@@ -14,4 +14,5 @@ RunInfo par_tiled(Grid *g, int K, int N, int tile);
 RunInfo par_persistent(Grid *g, int K, int N);
 /* Task 3b: persistent region with omp for nowait + explicit omp barrier before the single swap */
 RunInfo par_persistent_nowait(Grid *g, int K, int N);
+RunInfo par_adaptive(Grid *g, int K, int N, int threshold_G);
 #endif

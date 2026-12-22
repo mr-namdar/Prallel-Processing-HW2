@@ -1,4 +1,4 @@
-/* Correctness tests (Tasks 1-4) (handout "Small tests before benchmarking"). Run: make test */
+/* Correctness tests (Tasks 1-5) (handout "Small tests before benchmarking"). Run: make test */
 #include "benchmark.h"
 #include "grid.h"
 #include "serial.h"
@@ -104,10 +104,33 @@ static void test_convergence(void) {
     }
 }
 
+static void test_adaptive(void) {
+    const size_t dims[][2] = {{3, 3}, {5, 7}, {35, 37}, {64, 64}};
+    const int thr[] = {0, 1, 40, 1000000};
+    const int Ks[] = {1, 2, 7}, Ns[] = {1, 2, 4};
+    for (int d = 0; d < 4; d++) for (int t = 0; t < 4; t++)
+    for (int k = 0; k < 3; k++) for (int n = 0; n < 3; n++) {
+        const size_t R = dims[d][0], C = dims[d][1];
+        Grid rg, g;
+        grid_create(&rg, R, C); grid_create(&g, R, C);
+        RunInfo rr = serial_run(&rg, Ks[k]);
+        Config c; config_defaults(&c);
+        c.v = V_ADAPTIVE; c.R = R; c.C = C; c.K = Ks[k]; c.N = Ns[n]; c.threshold = thr[t];
+        RunInfo r = bench_dispatch(&c, &g, NULL);
+        double err = 0;
+        CHECK(validate_grid(r.final, rr.final, R, C, &err), "adaptive %zux%zu thr=%d K=%d N=%d err=%g", R, C, thr[t], Ks[k], Ns[n], err);
+        const size_t G = R < C ? R : C;
+        const int par = thr[t] <= 0 || G >= (size_t)thr[t];
+        CHECK(r.N_actual == (par ? Ns[n] : 1), "adaptive team size %d (par=%d N=%d)", r.N_actual, par, Ns[n]);
+        grid_free(&rg); grid_free(&g);
+    }
+}
+
 int main(void) {
     test_known_values();
     test_versions_vs_serial();
     test_convergence();
+    test_adaptive();
     printf("%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }

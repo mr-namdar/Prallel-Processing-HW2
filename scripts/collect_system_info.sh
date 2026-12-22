@@ -12,7 +12,6 @@ nproc                  > "$OUT/nproc.txt"
   grep -qi microsoft /proc/version 2>/dev/null && echo "WSL: yes" || echo "WSL: no"; } > "$OUT/platform.txt"
 { echo "governor(s):"; cat /sys/devices/system/cpu/cpu*/cpufreq/scaling_governor 2>/dev/null | sort | uniq -c;
   echo "intel_pstate no_turbo: $(cat /sys/devices/system/cpu/intel_pstate/no_turbo 2>/dev/null || echo n/a)"; } > "$OUT/cpu_freq.txt"
-getconf -a 2>/dev/null | grep -i CACHE > "$OUT/cache_getconf.txt"
 
 if [ -n "${PCORE_CPUS:-}" ]; then
   PC="$PCORE_CPUS"
@@ -24,6 +23,8 @@ else
           print "" }')
 fi
 echo "$PC" > "$OUT/pcore_cpus.txt"
+FIRST=${PC%%[,-]*}
+if command -v taskset >/dev/null; then taskset -c "$FIRST" getconf -a 2>/dev/null | grep -i CACHE > "$OUT/cache_getconf_pcore.txt"; else getconf -a 2>/dev/null | grep -i CACHE > "$OUT/cache_getconf_pcore.txt"; fi
 if command -v taskset >/dev/null; then H=$(taskset -c "$PC" nproc); else H=$(nproc); fi
 echo "$H" > "$OUT/H.txt"
 { echo "Affinity policy: pin to P-core CPUs [$PC]; H = $H hardware threads in that set."

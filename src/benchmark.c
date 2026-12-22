@@ -16,6 +16,7 @@ static const struct { const char *name; Version v; } VTAB[] = {
     {"serial", V_SERIAL}, {"basic_row", V_BASIC_ROW}, {"col_static", V_COL_STATIC},
     {"row_runtime", V_ROW_RUNTIME}, {"tiled", V_TILED},
     {"persistent", V_PERSISTENT}, {"persistent_nowait", V_PERSISTENT_NOWAIT},
+    {"adaptive", V_ADAPTIVE},
     {"conv_serial", V_CONV_SERIAL}, {"conv_critical", V_CONV_CRITICAL},
     {"conv_reduction", V_CONV_REDUCTION},
 };
@@ -66,6 +67,7 @@ RunInfo bench_dispatch(const Config *c, Grid *g, double *hist) {
     case V_TILED:             return par_tiled(g, c->K, c->N, c->tile);
     case V_PERSISTENT:        return par_persistent(g, c->K, c->N);
     case V_PERSISTENT_NOWAIT: return par_persistent_nowait(g, c->K, c->N);
+    case V_ADAPTIVE:          return par_adaptive(g, c->K, c->N, c->threshold);
     case V_CONV_SERIAL:       return serial_converge(g, c->tol, c->maxK, hist);
     case V_CONV_CRITICAL:     return conv_critical(g, c->tol, c->maxK, c->N, hist);
     case V_CONV_REDUCTION:    return conv_reduction(g, c->tol, c->maxK, c->N, hist);
@@ -183,7 +185,7 @@ int bench_run_config(const Config *c0, FILE *csv, FILE *conv_csv) {
         }
         const double t = total / c.repeat;
         const char *status = t > TIMEOUT_S ? "timeout" : (!ok ? "invalid" :
-            ((!is_serial(c.v) && r.N_actual != c.N) ? "n_mismatch" : "ok"));
+            ((!is_serial(c.v) && c.v != V_ADAPTIVE && r.N_actual != c.N) ? "n_mismatch" : "ok"));
         if (!ok) failures++;
         write_row(csv, &c, c.repeat, run, 1, &r, t, grid_checksum(r.final, c.R, c.C), maxerr, ok, status);
         if (conv && conv_csv) {

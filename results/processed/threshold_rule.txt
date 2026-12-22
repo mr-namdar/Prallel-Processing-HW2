@@ -1,0 +1,8 @@
+rule: parallel iff G >= 256 (clear crossover; smallest measured G whose median speedup and that of every larger measured G is >= 1.05)
+G=16 speedup=0.021
+G=32 speedup=0.038
+G=64 speedup=0.379
+G=128 speedup=0.919
+G=256 speedup=1.538
+G=512 speedup=1.844
+G=1024 speedup=2.142

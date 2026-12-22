@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# usage: scripts/run_sweep.sh task1 | task2 | task3 | task4 | profile2 | profile3
+# usage: scripts/run_sweep.sh task1 | task2 | task3 | task4 | task5a | task5b | task5c | task5 | profile2 | profile3 | profile5
 # Pinned to the P-core CPU set, OMP_DYNAMIC=FALSE. ./heat does warm-up + 3 measured runs per config.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -61,6 +61,31 @@ task4() { local f=$RAW/task4.csv cf=$RAW/task4_convergence.csv h=$RAW/task4_resi
     R --version serial --G $G --K $K --threads 1 --csv $so
     for N in $NLIST2; do R --version persistent --G $G --K $K --threads $N --csv $so; done; done; done; }
 
+task5a() { local f=$RAW/task5a.csv; fresh $f
+  for G in 256 512 1024 2048; do
+    R --version serial --G $G --K 100 --threads 1 --csv $f
+    for N in $TLIST; do for v in basic_row persistent; do
+      R --version $v --G $G --K 100 --threads $N --csv $f; done; done; done; }
+
+task5b() { local f=$RAW/task5b.csv; fresh $f
+  for G in 16 32 64 128 256 512 1024; do
+    R --version serial --G $G --K 100 --threads 1 --csv $f
+    R --version persistent --G $G --K 100 --threads $H --csv $f; done
+  python3 scripts/analyze_results.py --threshold-only; }
+
+task5c() { local f=$RAW/task5c.csv thr=${THRESHOLD_G:-}
+  if [ -z "$thr" ] && [ -f $PROC/threshold.txt ]; then thr=$(cat $PROC/threshold.txt); fi
+  [ -n "$thr" ] || { echo "no frozen threshold: run task5b first"; exit 1; }
+  fresh $f $RAW/threshold_used.txt
+  echo "$thr" > $RAW/threshold_used.txt
+  echo "frozen rule: parallel iff G >= $thr (N=$H)"
+  for G in 48 192 768; do
+    R --version serial --G $G --K 100 --threads 1 --csv $f
+    R --version persistent --G $G --K 100 --threads $H --csv $f
+    R --version adaptive --G $G --K 100 --threads $H --threshold "$thr" --csv $f; done; }
+
+task5() { task5a; task5b; task5c; }
+
 # perf stat: ONE implementation per process; hardware counters if available, else software events
 perf_probe() {
   if perf stat -e cycles,instructions -- true >/dev/null 2>"$PERF/perf_probe.err"; then
@@ -86,8 +111,12 @@ profile3() { perf_probe                                      # 3a: both versions
   perf_run t3a_repeated_G32_N$H   $H --version basic_row  --G 32 --K 500
   perf_run t3a_persistent_G32_N$H $H --version persistent --G 32 --K 500; }
 
+profile5() { perf_probe
+  for G in 256 2048; do perf_run t5a_persistent_G${G}_N$H $H --version persistent --G $G --K 100; done; }
+
 case "${1:-}" in
+  task5a|task5b|task5c|task5|profile5) "$1" ;;
   task1|task2|task3|task4|profile2|profile3) "$1" ;;
-  *) echo "usage: $0 task1|task2|task3|task4|profile2|profile3"; exit 1 ;;
+  *) echo "usage: $0 task1|task2|task3|task4|task5a|task5b|task5c|task5|profile2|profile3|profile5"; exit 1 ;;
 esac
 echo "done."
