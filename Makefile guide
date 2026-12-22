@@ -25,3 +25,15 @@ task4 :
 make task4
 make plots4
 make analyze4
+
+task5 :
+
+make task5
+make plots5
+make analyze5
+
+task6 :
+
+make task6
+make plots6
+make analyze6
