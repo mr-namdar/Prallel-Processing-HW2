@@ -1,6 +1,3 @@
-#!/usr/bin/env bash
-# usage: scripts/run_sweep.sh task1 | task2 | task3 | task4 | task5a | task5b | task5c | task5 | profile2 | profile3 | profile5
-# Pinned to the P-core CPU set, OMP_DYNAMIC=FALSE. ./heat does warm-up + 3 measured runs per config.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 HEAT=${HEAT:-build/heat}; RAW=results/raw; PERF=results/perf; PROC=results/processed

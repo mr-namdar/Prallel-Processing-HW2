@@ -1,5 +1,3 @@
-#!/usr/bin/env python3
-"""usage: generate_plots.py 1 | 2 | 3 | 4 | 5   (regenerable from results/processed + raw heatmaps)"""
 import csv, os, sys
 import matplotlib
 matplotlib.use("Agg")

@@ -1,7 +1,3 @@
-#!/usr/bin/env python3
-"""usage: analyze_results.py [1 | 2 | 3 | 4 | 5 | --best-tile | --threshold-only]
-Raw CSV -> results/processed: median/min/max over the 3 runs, S(N)=T_serial/T_parallel(N) when a serial
-baseline exists for the same workload, E(N)=S/N, MLUPS=(R-2)(C-2)K_actual/(1e6 T). Task 2 also parses perf logs."""
 import csv, glob, os, re, statistics as st, sys
 from collections import defaultdict
 

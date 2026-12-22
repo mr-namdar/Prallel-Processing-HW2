@@ -1,6 +1,3 @@
-#!/usr/bin/env bash
-# Saves everything the handout asks for before measuring + detects the P-core CPU set
-# (hybrid Intel 12th gen). Override detection with PCORE_CPUS="0-11".
 set -u
 OUT="${1:-system-info}"; mkdir -p "$OUT"
 lscpu                  > "$OUT/lscpu.txt"
