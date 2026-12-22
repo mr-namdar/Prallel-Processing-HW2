@@ -13,7 +13,7 @@ Core(s) per socket:                      10
 Socket(s):                               1
 Stepping:                                4
 Microcode version:                       0x43b
-CPU(s) scaling MHz:                      49%
+CPU(s) scaling MHz:                      74%
 CPU max MHz:                             4400.0000
 CPU min MHz:                             400.0000
 BogoMIPS:                                4992.00

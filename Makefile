@@ -8,12 +8,12 @@ SRC := $(filter-out src/main.c,$(SRC))
 OBJ := $(patsubst src/%.c,build/%.o,$(SRC))
 HDR := $(wildcard include/*.h)
 
-.PHONY: all test system-info task1 task2 task3 task4 task5a task5b task5c task5 profile2 profile3 profile5 analyze1 analyze2 analyze3 analyze4 analyze5 plots1 plots2 plots3 plots4 plots5 clean help
+.PHONY: all test system-info task1 task2 task3 task4 task5a task5b task5c task5 profile2 profile3 profile5 analyze1 analyze2 analyze3 analyze4 analyze5 plots1 plots2 plots3 plots4 plots5 task6 profile6 analyze6 plots6 clean help
 all: build/heat
 
 help:
 	@echo "make              build ./build/heat"
-	@echo "make test         correctness tests (Tasks 1-5)"
+	@echo "make test         correctness tests (Tasks 1-6)"
 	@echo "make task1        Task 1 experiments  -> results/raw/task1.csv + heatmaps"
 	@echo "make plots1       Task 1 analysis + plots -> plots/task1/"
 	@echo "make task2        Task 2 experiments  -> results/raw/task2{a,b,c}.csv"
@@ -30,6 +30,10 @@ help:
 	@echo "make task5        5a, 5b, 5c in order"
 	@echo "make profile5     Task 5 perf stat (persistent at H, G=256 and 2048)"
 	@echo "make plots5       Task 5 analysis + plots -> plots/task5/"
+	@echo "make task6        Task 6 functional-parallelism sweep -> results/raw/functional.csv"
+	@echo "make profile6     Task 6 perf stat (diagnostics only, G=2048) -> results/perf/"
+	@echo "make analyze6     Task 6 median, speedup and efficiency tables"
+	@echo "make plots6       Task 6 time, speedup and efficiency plots -> plots/task6/"
 
 build:
 	mkdir -p build
@@ -73,6 +77,18 @@ task5c: build/heat system-info
 task5: build/heat system-info
 	./scripts/run_sweep.sh task5
 
+task6: build/heat system-info
+	./scripts/run_sweep.sh task6
+
+profile6: build/heat
+	./scripts/run_sweep.sh profile6
+
+analyze6:
+	python3 scripts/analyze_results.py 6
+
+plots6: analyze6
+	python3 scripts/generate_plots.py 6
+
 profile5: build/heat
 	./scripts/run_sweep.sh profile5
 
@@ -83,7 +99,7 @@ profile3: build/heat
 	./scripts/run_sweep.sh profile3
 
 analyze1:
-	python3 scripts/analyze_results.py 1
+	python3 scripts/.py 1
 
 analyze2:
 	python3 scripts/analyze_results.py 2
@@ -112,5 +128,5 @@ plots1: analyze1
 plots2: analyze2
 	python3 scripts/generate_plots.py 2
 
-clean:
+clean:analyze_results
 	rm -rf build

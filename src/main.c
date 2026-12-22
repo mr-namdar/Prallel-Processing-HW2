@@ -1,4 +1,5 @@
 #include "benchmark.h"
+#include "task6.h"
 #include <omp.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -18,6 +19,10 @@ static void usage(void) {
          "  profile    same options as run, without --csv  [--target-seconds 2]\n"
          "  residuals  --version conv_* --G n --tol x --threads N --out file\n"
          "  heatmap    --G n --K k --out file.csv\n"
+         "  functional   --G n --threads H --csv results/raw/functional.csv\n"
+         "  functional-prepare --G n --out file.bin\n"
+         "  functional-profile --version sequential|data_parallel|functional_parallel --G n --threads N --repeat n --input file.bin\n"
+         "  functional-instrument --G n --threads N --input file.bin --out file.csv\n"
          "  info\n"
          "versions: serial basic_row col_static row_runtime tiled persistent persistent_nowait\n"
          "          conv_serial conv_critical conv_reduction");
@@ -57,6 +62,30 @@ int main(int argc, char **argv) {
     if (!strcmp(cmd, "info")) {
         printf("H (omp_get_num_procs, respects affinity) = %d\n", omp_get_num_procs());
         return 0;
+    }
+    if (!strcmp(cmd, "functional-prepare")) {
+        const char *p = opt(argc, argv, "--out", NULL);
+        if (!p) return 2;
+        return task6_prepare((size_t)atol(opt(argc, argv, "--G", "256")), p) ? 2 : 0;
+    }
+    if (!strcmp(cmd, "functional")) {
+        const char *p = opt(argc, argv, "--csv", NULL);
+        if (!p) return 2;
+        return task6_benchmark((size_t)atol(opt(argc, argv, "--G", "256")),
+                               atoi(opt(argc, argv, "--threads", "1")), p) ? 2 : 0;
+    }
+    if (!strcmp(cmd, "functional-profile")) {
+        int v;
+        if (task6_parse_version(opt(argc, argv, "--version", "sequential"), &v)) return 2;
+        const char *p=opt(argc, argv, "--input", NULL); if(!p) return 2;
+        return task6_profile_version((size_t)atol(opt(argc, argv,"--G","2048")),v,
+            atoi(opt(argc,argv,"--threads","1")),atoi(opt(argc,argv,"--repeat","10")),p) ? 2:0;
+    }
+    if (!strcmp(cmd, "functional-instrument")) {
+        const char *p=opt(argc,argv,"--input",NULL), *o=opt(argc,argv,"--out",NULL);
+        if(!p||!o)return 2;
+        return task6_instrument((size_t)atol(opt(argc,argv,"--G","2048")),
+            atoi(opt(argc,argv,"--threads","4")),p,o) ? 2:0;
     }
     if (!strcmp(cmd, "heatmap")) {
         const char *p = opt(argc, argv, "--out", NULL);

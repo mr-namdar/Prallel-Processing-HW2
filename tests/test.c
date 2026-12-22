@@ -1,8 +1,9 @@
-/* Correctness tests (Tasks 1-5) (handout "Small tests before benchmarking"). Run: make test */
+/* Correctness tests (Tasks 1-6) (handout "Small tests before benchmarking"). Run: make test */
 #include "benchmark.h"
 #include "grid.h"
 #include "serial.h"
 #include "validation.h"
+#include "diagnostics.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -126,11 +127,42 @@ static void test_adaptive(void) {
     }
 }
 
+
+static void test_task6_diagnostics(void) {
+    const size_t dims[][2] = {{5, 7}, {35, 37}};
+    const int Ns[] = {1, 2, 3, 4};
+    for (int d = 0; d < 2; ++d) {
+        size_t R=dims[d][0], C=dims[d][1];
+        double *previous=NULL, *current=NULL;
+        CHECK(diagnostics_make_inputs(R,C,&previous,&current)==0, "Task6 input snapshots %zux%zu",R,C);
+        if (!previous || !current) { free(previous); free(current); continue; }
+        DiagnosticStats ref=diagnostics_sequential(previous,current,R,C);
+        for (int n=0;n<4;n++) {
+            int actual=0;
+            DiagnosticStats data=diagnostics_data_parallel(previous,current,R,C,Ns[n],&actual);
+            CHECK(diagnostics_validate(&data,&ref), "Task6 data parallel %zux%zu N=%d",R,C,Ns[n]);
+            CHECK(actual==Ns[n], "Task6 data team %d != %d",actual,Ns[n]);
+            DiagnosticStats functional=diagnostics_functional_parallel(previous,current,R,C,Ns[n],&actual);
+            CHECK(diagnostics_validate(&functional,&ref), "Task6 functional %zux%zu N=%d",R,C,Ns[n]);
+            CHECK(actual==Ns[n], "Task6 functional team %d != %d",actual,Ns[n]);
+        }
+        /* Inputs must remain unchanged after all diagnostic implementations. */
+        double *p2=NULL,*c2=NULL;
+        CHECK(diagnostics_make_inputs(R,C,&p2,&c2)==0, "Task6 snapshot rebuild");
+        if(p2&&c2) {
+            CHECK(memcmp(previous,p2,R*C*sizeof(double))==0, "Task6 previous input modified");
+            CHECK(memcmp(current,c2,R*C*sizeof(double))==0, "Task6 current input modified");
+        }
+        free(p2);free(c2);free(previous);free(current);
+    }
+}
+
 int main(void) {
     test_known_values();
     test_versions_vs_serial();
     test_convergence();
     test_adaptive();
+    test_task6_diagnostics();
     printf("%d checks, %d failures\n", g_checks, g_fail);
     return g_fail ? 1 : 0;
 }
